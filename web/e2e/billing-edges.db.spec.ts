@@ -67,9 +67,8 @@ test.describe("admin", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/·\s*\S/);
     const heading = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
 
-    // Amend and Cancel are admin-only extras under "More".
-    await page.getByRole("button", { name: "More" }).click();
-    await page.getByRole("menuitem", { name: "Amend" }).click();
+    // Edit (reception and admin, owner 04/12/2026); Cancel is an admin-only extra under "More".
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByLabel("Rate", { exact: true }).first().fill("1200");
     await page.getByRole("button", { name: "Save change" }).click();
     await expect(page.getByLabel("Reason for the change")).toHaveAttribute("aria-invalid", "true");

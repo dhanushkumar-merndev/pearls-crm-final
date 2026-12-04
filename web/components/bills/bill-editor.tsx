@@ -120,7 +120,7 @@ export function toPayloadLine(l: EditLine) {
 }
 
 /**
- * Draft bill editor (and admin amend). Every amount shown is a live preview; the
+ * Draft bill editor (and "Edit" of a finalized bill by reception or admin, with a reason). Every amount shown is a live preview; the
  * database recalculates everything on save, with the same rules.
  */
 export function BillEditor({
@@ -199,7 +199,13 @@ export function BillEditor({
   const save = useMutation({
     mutationFn: async () => {
       const items = lines.map(toPayloadLine);
-      if (amend) return rpc<Bill>("amend_bill", { p_bill_id: bill.id, p_items: items, p_reason: reason });
+      if (amend)
+        return rpc<Bill>("amend_bill", {
+          p_bill_id: bill.id,
+          p_items: items,
+          p_reason: reason,
+          p_header: { doctor_id: doctor?.id ?? null, referred_by_text: referredBy, bill_date: billDate },
+        });
       return rpc<Bill>("save_bill", {
         p_bill_id: bill.id,
         p_header: { doctor_id: doctor?.id ?? null, referred_by_text: referredBy, tax_inclusive: taxInclusive, bill_date: billDate },
@@ -258,7 +264,7 @@ export function BillEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      {!amend && (
+      {(
         <Card className="grid gap-4 sm:grid-cols-4">
           <Field label={t("billDate")} hint={t("billDateHint")} error={checks.error("bill_date")}>
             {(a) => <DatePicker {...a} value={billDate} clearTo={billDate} onChange={(v) => (setBillDate(v), checks.clear("bill_date"))} />}
@@ -267,7 +273,9 @@ export function BillEditor({
           <Field label={t("referredBy")} error={checks.error("referred_by")}>
             {(a) => <Input {...a} maxLength={120} value={referredBy} onChange={(e) => (setReferredBy(e.target.value), checks.clear("referred_by"))} />}
           </Field>
-          <Checkbox className="self-end" label={t("taxInclusive")} hint={t("taxInclusiveHint")} checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
+          {!amend && (
+            <Checkbox className="self-end" label={t("taxInclusive")} hint={t("taxInclusiveHint")} checked={taxInclusive} onChange={(e) => setTaxInclusive(e.target.checked)} />
+          )}
         </Card>
       )}
 

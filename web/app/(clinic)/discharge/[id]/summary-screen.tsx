@@ -282,7 +282,7 @@ export function SummaryScreen({ initial }: { initial: Summary }) {
               {t("pharmacyBill")}
             </DropdownMenuItem>
           )}
-          {me?.role === "admin" && s.status === "finalized" && !amending && (
+          {(me?.role === "admin" || me?.role === "receptionist") && s.status === "finalized" && !amending && (
             <DropdownMenuItem onSelect={() => (setContent(withDefaults(s.content)), setAmending(true))}>
               <Pencil aria-hidden />
               {t("amend")}

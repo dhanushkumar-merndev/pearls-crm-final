@@ -57,6 +57,8 @@ export function BillScreen({ initial }: { initial: Bill }) {
 
   const canPay = b.status === "finalized" && due > 0;
   const isAdmin = me?.role === "admin" && b.status === "finalized";
+  // Reception and admin change a finalized bill with a reason (owner 04/12/2026); cancel stays admin.
+  const canEdit = (me?.role === "admin" || me?.role === "receptionist") && b.status === "finalized";
   // A plain link: a prefetch would count as a print and make the next one a "Duplicate copy".
   const printLink = (primary: boolean) => (
     <Button asChild variant={primary ? "primary" : "secondary"}>
@@ -112,12 +114,14 @@ export function BillScreen({ initial }: { initial: Bill }) {
                 {t("useAdvanceButton", { amount: formatINR(b.patient_credit_paise ?? 0) })}
               </Button>
             )}
+            {canEdit && (
+              <Button variant="secondary" onClick={() => setAmending(true)}>
+                <Pencil aria-hidden />
+                {t("amend")}
+              </Button>
+            )}
             {isAdmin && (
               <MoreMenu>
-                <DropdownMenuItem onSelect={() => setAmending(true)}>
-                  <Pencil aria-hidden />
-                  {t("amend")}
-                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setDialog("cancel")}>
                   <CircleX aria-hidden />
                   {t("cancelBill")}

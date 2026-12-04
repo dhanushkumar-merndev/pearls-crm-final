@@ -196,15 +196,15 @@ select is(((public.discharge_summaries_table('{"patient_id": "35353535-1111-4000
   'discharge summaries list (none yet)');
 
 ------------------------------------------------------------------------------
--- Refill a second draft, discard it; amend and cancel (admin only)
+-- Refill a second draft, discard it; amend (reception too, owner 04/12/2026) and cancel (admin only)
 ------------------------------------------------------------------------------
 select lives_ok($$ select public.create_breakdown_bill('35353535-1111-4000-a000-000000000001', '{}', '35353535-7777-4000-a000-000000000002') $$,
   'an empty draft');
 select is((public.breakdown_refill('35353535-7777-4000-a000-000000000002', 1,
   '{"bill_ids": ["35353535-6666-4000-a000-000000000002"]}')) -> 'lines' -> 0 ->> 'description', 'Dressing', 'fill again from another bill');
 select lives_ok($$ select public.discard_breakdown_bill('35353535-7777-4000-a000-000000000002') $$, 'a draft can be thrown away');
-select throws_ok($$ select public.amend_breakdown_bill('35353535-7777-4000-a000-000000000001', '{}', '[]', 'typo fix') $$,
-  'P0001', 'not_allowed', 'reception can''t amend a finalized breakdown');
+select throws_ok($$ select public.amend_breakdown_bill('35353535-7777-4000-a000-000000000001', '{}', '[]', 'x') $$,
+  'P0001', 'reason_required', 'reception may amend a finalized breakdown, with a reason');
 
 select pg_temp.login('35353535-0000-4000-a000-00000000000a');
 select is((public.amend_breakdown_bill('35353535-7777-4000-a000-000000000001', '{}',

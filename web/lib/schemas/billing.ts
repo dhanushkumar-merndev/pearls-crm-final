@@ -67,8 +67,9 @@ export const billSchema = ({ taxInclusive, amend, maxDiscountBp = null }: { taxI
   z.object({
     doctor: optionalItem(),
     referred_by: optionalText(120),
-    // The bill's date: today when made; any day within a year either way (owner 27/11/2026). Amend keeps it.
-    bill_date: amend ? z.unknown() : dateNearToday(),
+    // The bill's date: today when made; any day within a year either way (owner 27/11/2026), also
+    // when a finalized bill is changed (owner 04/12/2026).
+    bill_date: dateNearToday(),
     lines: z.array(lineSchema(taxInclusive, maxDiscountBp)).min(1, { error: "noRows" }).max(200, { error: "tooMany" }),
     reason: amend ? requiredReason(300) : z.unknown(),
   });

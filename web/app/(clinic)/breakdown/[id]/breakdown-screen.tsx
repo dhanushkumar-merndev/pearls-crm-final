@@ -62,6 +62,7 @@ export function BreakdownScreen({ initial }: { initial: BreakdownBill }) {
   // Saved first, then shown as it prints (the editor remounts on save, so the pop-up lives here).
   const [previewing, setPreviewing] = useState<number | null>(null);
   const isAdmin = me?.role === "admin" && bb.status === "finalized";
+  const canEdit = (me?.role === "admin" || me?.role === "receptionist") && bb.status === "finalized";
   const put = (next: BreakdownBill) => {
     queryClient.setQueryData(["breakdown", bb.id], next);
     void queryClient.invalidateQueries({ queryKey: ["breakdown_bills"] });
@@ -103,12 +104,14 @@ export function BreakdownScreen({ initial }: { initial: BreakdownBill }) {
                 {t("print")}
               </a>
             </Button>
+            {canEdit && (
+              <Button variant="secondary" onClick={() => setAmending(true)}>
+                <Pencil aria-hidden />
+                {t("amend")}
+              </Button>
+            )}
             {isAdmin && (
               <MoreMenu>
-                <DropdownMenuItem onSelect={() => setAmending(true)}>
-                  <Pencil aria-hidden />
-                  {t("amend")}
-                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setCancelling(true)}>
                   <CircleX aria-hidden />
                   {t("cancel")}
