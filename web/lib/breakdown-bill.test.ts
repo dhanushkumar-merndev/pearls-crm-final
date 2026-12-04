@@ -49,11 +49,12 @@ describe("breakdown bill lines", () => {
     const l = lineFromRow({
       id: "x", line_no: 1, category_id: "c1", category: "Room charges", description: " Room ", service_date: null,
       qty: "2.000", unit_paise: 150_000, gst_rate_bp: 0, amount_paise: 300_000, source_bill_item_id: "i1",
+      hsn_sac: "999311", discount_paise: 5_000,
     });
     expect(l).toMatchObject({ qty: "2", service_date: "", category: { id: "c1", label: "Room charges" } });
     expect(toBreakdownPayload(l)).toEqual({
       category_id: "c1", description: "Room", service_date: null, qty: 2, unit_paise: 150_000, gst_rate_bp: 0,
-      amount_paise: 300_000, source_bill_item_id: "i1",
+      amount_paise: 300_000, source_bill_item_id: "i1", hsn_sac: "999311", discount_paise: 5_000,
     });
   });
 

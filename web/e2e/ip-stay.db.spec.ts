@@ -88,6 +88,20 @@ test("IP stay: final bill without double counting, discharge summary with the ri
   // Bill amount = room (own) + ₹500 carried; the ₹500 was already received on the interim bill.
   await expect(page.getByText("Carried in", { exact: true })).toBeVisible();
 
+  // Printed in the clinic's IP bill layout (owner 04/12/2026): facts, summary, details, bed, receipts.
+  const finalUrl = page.url();
+  const printHref = await page.getByRole("link", { name: "Print" }).first().getAttribute("href");
+  await page.goto(printHref!);
+  const ip = page.getByTestId("ip-bill");
+  await expect(ip.getByTestId("ipb-facts")).toContainText("Bill No / IP ID");
+  await expect(ip.getByTestId("ipb-facts")).toContainText("Room Type");
+  await expect(ip.getByTestId("ipb-summary")).toContainText("Balance Payable");
+  await expect(ip.getByRole("heading", { name: "Billing Details" })).toBeVisible();
+  await expect(ip.getByTestId("ipb-group").first()).toContainText("SAC");
+  await expect(ip.getByTestId("ipb-bed")).toContainText("Semi deluxe");
+  await expect(ip.getByTestId("ipb-payments")).toContainText("Cash");
+  await page.goto(finalUrl);
+
   // Discharge summary from the generic template.
   await page.goto(stayUrl);
   await page.getByRole("button", { name: "Write discharge summary" }).click();

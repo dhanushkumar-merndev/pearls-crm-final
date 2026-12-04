@@ -507,3 +507,139 @@ html:has(.print-root) body {
   max-width: 200px;
   margin: 4px 0;
 }
+
+/* Discharge summary head (owner 04/12/2026): labelled lines, two to a row, name and surgeons full width. */
+.print-root .dc-title {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.print-root dl.dc-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 24px;
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #000;
+}
+.print-root dl.dc-head > div {
+  display: flex;
+  gap: 8px;
+}
+.print-root dl.dc-head > div.wide {
+  grid-column: 1 / -1;
+}
+.print-root dl.dc-head dt {
+  min-width: 9.5em;
+  font-weight: 700;
+}
+.print-root dl.dc-head dt::after {
+  content: ":";
+}
+.print-root dl.dc-head dd {
+  margin: 0;
+}
+.print-root dl.dc-head .dc-name {
+  font-weight: 700;
+}
+
+/* IP bill layout (owner 04/12/2026, the clinic's "FORMAT OF IP BILL"): breakdown + IP final bill. */
+.print-root .ipb-title {
+  margin: 10px 0 8px;
+  text-align: center;
+  font-size: 13pt;
+  font-weight: 700;
+}
+.print-root .ipb-subtitle {
+  font-size: 9pt;
+  font-weight: 400;
+  color: #444;
+}
+.print-root dl.ipb-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid #000;
+  font-size: 9pt;
+}
+.print-root dl.ipb-facts > div {
+  display: flex;
+  gap: 6px;
+}
+.print-root dl.ipb-facts > div.wide {
+  grid-column: 1 / -1;
+}
+.print-root dl.ipb-facts dt {
+  min-width: 7.5em;
+  font-weight: 700;
+}
+.print-root dl.ipb-facts dt::after {
+  content: ":";
+}
+.print-root dl.ipb-facts dd {
+  margin: 0;
+}
+.print-root table.ipb-table {
+  width: 100%;
+  margin: 0 0 10px;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  break-inside: auto;
+}
+.print-root table.ipb-table caption {
+  padding: 4px 6px;
+  background: #e9e9e9;
+  font-weight: 700;
+  text-align: left;
+}
+.print-root table.ipb-table th {
+  padding: 4px 4px;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  font-size: 7.5pt;
+  font-weight: 700;
+  text-align: left;
+}
+.print-root table.ipb-table td {
+  padding: 3px 4px;
+  border-bottom: 0.5px solid #ccc;
+  vertical-align: top;
+}
+.print-root table.ipb-table tr {
+  break-inside: avoid;
+}
+.print-root table.ipb-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.print-root table.ipb-table .idx {
+  width: 2.5em;
+}
+.print-root table.ipb-table .nowrap {
+  white-space: nowrap;
+}
+.print-root table.ipb-table tfoot td {
+  background: #e9e9e9;
+  font-weight: 700;
+}
+.print-root table.ipb-summary tfoot tr.strong td {
+  border-top: 1px solid #000;
+}
+.print-root .ipb-h {
+  margin: 12px 0 4px;
+  font-size: 10pt;
+  font-weight: 700;
+}
+.print-root .ipb-words {
+  margin: 2px 0 10px;
+  font-size: 9pt;
+}
+.print-root ul.ipb-payments {
+  margin: 0 0 4px;
+  padding-left: 0;
+  list-style: none;
+  font-size: 9pt;
+}

@@ -110,74 +110,97 @@ export default async function PrintDischargePage({
           <tbody>
             <tr>
               <td>
-                <div className="doc-title">
+                <div className="doc-title dc-title">
                   {d.copy !== "draft" && <span className="copy">{t(`copy.${d.copy}`)}</span>}
                   {t("title")}
                 </div>
-                <div className="meta">
-                  <div>
-                    <strong>{t("patient")}:</strong> {p.full_name}
+                {/* The owner's layout (04/12/2026): name, age, sex, IP number, admission and discharge
+                    dates and the surgeons first, each on its own labelled line. */}
+                <dl className="dc-head" data-testid="discharge-head">
+                  <div className="wide">
+                    <dt>{t("patientName")}</dt>
+                    <dd className="dc-name">
+                      {[p.gender === "male" || p.gender === "female" ? t(`salutation.${p.gender}`) : null, p.full_name]
+                        .filter(Boolean)
+                        .join(" ")}
+                    </dd>
                   </div>
                   <div>
-                    <strong>{t("uhid")}:</strong> {p.uhid}
+                    <dt>{t("age")}</dt>
+                    <dd>{p.age !== null ? t("ageYears", { n: p.age }) : "—"}</dd>
                   </div>
                   <div>
-                    <strong>{t("ageGender")}:</strong>{" "}
-                    {[p.age !== null ? `${p.age} ${t("years")}` : null, g(p.gender || "unknown")]
-                      .filter(Boolean)
-                      .join(" / ")}
+                    <dt>{t("sex")}</dt>
+                    <dd>{g(p.gender || "unknown")}</dd>
                   </div>
                   {op ? (
                     <>
                       <div>
-                        <strong>{t("visitType")}:</strong> {t("opVisit")}
+                        <dt>{t("visitType")}</dt>
+                        <dd>{t("opVisit")}</dd>
                       </div>
                       <div>
-                        <strong>{t("visitDate")}:</strong>{" "}
-                        {p.visit_date ? formatDate(new Date(p.visit_date)) : "—"}
+                        <dt>{t("visitDate")}</dt>
+                        <dd>{p.visit_date ? formatDate(new Date(p.visit_date)) : "—"}</dd>
                       </div>
                       {(p.signature?.name ?? p.doctor ?? d.body.vars.doctor) && (
-                        <div>
-                          <strong>{t("doctor")}:</strong>{" "}
-                          {p.signature?.name ?? p.doctor ?? d.body.vars.doctor}
+                        <div className="wide">
+                          <dt>{t("doctor")}</dt>
+                          <dd>{p.signature?.name ?? p.doctor ?? d.body.vars.doctor}</dd>
                         </div>
                       )}
                     </>
                   ) : (
                     <>
                       <div>
-                        <strong>{t("ipNumber")}:</strong> {p.ip_number}
+                        <dt>{t("ipNumber")}</dt>
+                        <dd>{p.ip_number}</dd>
                       </div>
                       <div>
-                        <strong>{t("admitted")}:</strong> {formatDateTime(new Date(p.admitted_at))}
+                        <dt>{t("uhid")}</dt>
+                        <dd>{p.uhid}</dd>
                       </div>
                       <div>
-                        <strong>{t("discharged")}:</strong>{" "}
-                        {p.discharged_at ? formatDateTime(new Date(p.discharged_at)) : "—"}
+                        <dt>{t("admissionDate")}</dt>
+                        <dd>{formatDate(new Date(p.admitted_at))}</dd>
                       </div>
+                      <div>
+                        <dt>{t("dischargeDate")}</dt>
+                        <dd>{p.discharged_at ? formatDate(new Date(p.discharged_at)) : "—"}</dd>
+                      </div>
+                      {(p.surgeons || d.body.vars.surgeons) && (
+                        <div className="wide">
+                          <dt>{t("surgeon")}</dt>
+                          <dd>{(p.surgeons ?? d.body.vars.surgeons ?? "").split(", ").join(" / ")}</dd>
+                        </div>
+                      )}
                     </>
+                  )}
+                  {op && (
+                    <div>
+                      <dt>{t("uhid")}</dt>
+                      <dd>{p.uhid}</dd>
+                    </div>
                   )}
                   {!op && p.surgery_at && (
                     <div>
-                      <strong>{t("surgery")}:</strong> {formatDateTime(new Date(p.surgery_at))}
-                    </div>
-                  )}
-                  {!op && (p.surgeons || d.body.vars.surgeons) && (
-                    <div>
-                      <strong>{t("surgeons")}:</strong> {p.surgeons ?? d.body.vars.surgeons}
+                      <dt>{t("surgery")}</dt>
+                      <dd>{formatDateTime(new Date(p.surgery_at))}</dd>
                     </div>
                   )}
                   {p.procedures?.length > 0 && (
-                    <div>
-                      <strong>{t("procedure")}:</strong> {p.procedures.join(", ")}
+                    <div className="wide">
+                      <dt>{t("procedure")}</dt>
+                      <dd>{p.procedures.join(", ")}</dd>
                     </div>
                   )}
                   {p.anaesthesia && (
                     <div>
-                      <strong>{t("anaesthesia")}:</strong> {p.anaesthesia}
+                      <dt>{t("anaesthesia")}</dt>
+                      <dd>{p.anaesthesia}</dd>
                     </div>
                   )}
-                </div>
+                </dl>
 
                 {d.body.sections.map((s) => (
                   <div key={s.key} className="summary-section">

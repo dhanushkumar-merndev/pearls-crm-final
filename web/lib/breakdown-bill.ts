@@ -17,6 +17,9 @@ export interface BreakdownEditLine {
   amount_paise: number | null;
   gst_rate_bp: number;
   source_bill_item_id: string | null;
+  /** SAC / HSN and discount from the source bill line (owner 04/12/2026: the IP bill layout). */
+  hsn_sac?: string | null;
+  discount_paise?: number;
 }
 
 /** A stored line (breakdown_card → lines). */
@@ -33,6 +36,8 @@ export interface BreakdownLineRow {
   gst_rate_bp: number;
   amount_paise: number;
   source_bill_item_id: string | null;
+  hsn_sac?: string | null;
+  discount_paise?: number;
 }
 
 let seq = 0;
@@ -49,6 +54,8 @@ export function lineFromRow(r: BreakdownLineRow): BreakdownEditLine {
     amount_paise: r.amount_paise,
     gst_rate_bp: r.gst_rate_bp,
     source_bill_item_id: r.source_bill_item_id,
+    hsn_sac: r.hsn_sac ?? null,
+    discount_paise: r.discount_paise ?? 0,
   };
 }
 
@@ -96,7 +103,7 @@ export function splitLine(lines: BreakdownEditLine[], key: string): BreakdownEdi
   const amount = l.amount_paise ?? 0;
   const second = Math.floor(amount / 2);
   const first = { ...withAmount({ ...l, qty: "1" }, amount - second), source_bill_item_id: l.source_bill_item_id };
-  const added = { ...withAmount({ ...emptyBreakdownLine(l), qty: "1" }, second), gst_rate_bp: l.gst_rate_bp };
+  const added = { ...withAmount({ ...emptyBreakdownLine(l), qty: "1" }, second), gst_rate_bp: l.gst_rate_bp, hsn_sac: l.hsn_sac ?? null };
   return [...lines.slice(0, i), first, added, ...lines.slice(i + 1)];
 }
 
@@ -122,6 +129,8 @@ export function toBreakdownPayload(l: BreakdownEditLine) {
     gst_rate_bp: l.gst_rate_bp,
     amount_paise: l.amount_paise ?? 0,
     source_bill_item_id: l.source_bill_item_id,
+    hsn_sac: l.hsn_sac ?? null,
+    discount_paise: l.discount_paise ?? 0,
   };
 }
 

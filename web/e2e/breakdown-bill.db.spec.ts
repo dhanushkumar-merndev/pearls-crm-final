@@ -63,6 +63,9 @@ test("breakdown bill: from a surgery bill, split a line, finalize, print; dues u
   await expect(page.getByText("Original", { exact: true })).toBeVisible();
   await expect(page.getByText("OT charges")).toBeVisible();
   await expect(page.getByText("E2E Insurance Co")).toBeVisible();
+  // The clinic's IP bill layout (owner 04/12/2026): summary of charges, then billing details.
+  await expect(page.getByTestId("ipb-summary")).toContainText("Bill Amount");
+  await expect(page.getByRole("heading", { name: "Billing Details" })).toBeVisible();
   // The clinic's "Final bill" terms print on it too (owner, 20/11/2026).
   await expect(page.getByRole("heading", { name: "Terms & Conditions" })).toBeVisible();
 

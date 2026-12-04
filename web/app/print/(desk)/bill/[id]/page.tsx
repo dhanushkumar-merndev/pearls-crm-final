@@ -5,6 +5,7 @@ import { amountInWords, formatDate, formatDateTime, formatINR } from "@pearl/sha
 import type { Bill, BillItem } from "@/components/bills/types";
 import { billBreakdown } from "@/lib/bill-breakdown";
 import { getSupabaseServer } from "@/lib/supabase/server";
+import { IpBill, type IpPayment, type IpStay } from "../../../ip-bill";
 import { Letterhead, Watermark, type Clinic } from "../../../letterhead";
 import { PrintToolbar } from "../../../print-toolbar";
 
@@ -64,6 +65,52 @@ export default async function PrintBillPage({
   // GST by rate (what a tax invoice must show), from the lines. Same helper as the bill screen.
   const { groups, byRate, byHsn } = billBreakdown(b.items, { grouped: final, otherLabel: t("other") });
   const age = [b.patient_strip.age !== null ? `${b.patient_strip.age} ${t("years")}` : null, g(b.patient_strip.gender || "unknown")].filter(Boolean).join(" / ");
+
+  // The in-patient final bill prints in the clinic's IP bill layout (owner 04/12/2026).
+  if (final) {
+    const { data: ex } = await supabase.rpc("ip_bill_extras", { p_bill_id: id });
+    const extras = (ex ?? { stay: null, payments: [], referred_by: null }) as { stay: IpStay | null; payments: IpPayment[]; referred_by: string | null };
+    return (
+      <>
+        {!preview && <PrintToolbar />}
+        <IpBill
+          testId="ip-bill"
+          header={b.header}
+          title={t("title.final_bill")}
+          copy={b.copy === "original" || b.copy === "duplicate" ? t(`copy.${b.copy}`) : null}
+          stamp={b.copy === "cancelled" || b.copy === "draft" ? t(`stamp.${b.copy}`) : null}
+          billNo={b.bill_no}
+          billDate={b.bill_at ?? b.created_at}
+          patient={{
+            full_name: b.patient_strip.full_name,
+            uhid: b.patient_strip.uhid,
+            phone: b.patient_strip.phone,
+            ageSex: age,
+            consultant: b.patient_strip.doctor,
+          }}
+          stay={extras.stay}
+          referredBy={b.referred_by_text ?? extras.referred_by}
+          lines={b.items.map((i) => ({
+            category: i.category,
+            pharmacy: i.kind === "pharmacy" || Boolean(i.pharmacy_item_id),
+            date: i.service_date,
+            description: i.description,
+            sub: [i.batch_no && `${t("batch")} ${i.batch_no}`, i.expiry_date && `${t("expiry")} ${formatDate(new Date(i.expiry_date)).slice(3)}`]
+              .filter(Boolean)
+              .join("  ·  "),
+            code: i.hsn_sac,
+            charges_paise: i.rate_paise,
+            qty: Number(i.qty),
+            gst_rate_bp: i.gst_rate_bp,
+            discount_paise: i.discount_paise,
+            amount_paise: i.total_paise,
+          }))}
+          payments={extras.payments}
+          otherLabel={t("other")}
+        />
+      </>
+    );
+  }
 
   return (
     <>
