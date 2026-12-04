@@ -81,6 +81,12 @@ export function ChatBot() {
       } | null,
   });
   const overview = useQuery({ queryKey: ["wa_bot_overview"], queryFn: () => rpc<Overview>("wa_bot_overview"), refetchInterval: 60_000 });
+  // Where the tick boxes come from: the Treatments page, else the spare list here.
+  const source = useQuery({
+    queryKey: ["wa_bot_product_source"],
+    queryFn: () => rpc<{ from_treatments: boolean; products: string[] }>("wa_bot_product_source"),
+  });
+  const fromTreatments = source.data?.from_treatments ?? false;
   const [form, setForm] = useState<Bot>(() => readSettings("wa_bot", null));
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -107,6 +113,7 @@ export function ChatBot() {
       saved();
       setLoaded(false);
       void queryClient.invalidateQueries({ queryKey: ["app_settings"] });
+      void queryClient.invalidateQueries({ queryKey: ["wa_bot_product_source"] });
     },
     onError: failed,
   });
@@ -169,8 +176,8 @@ export function ChatBot() {
             checked={form.enabled}
             onChange={(e) => {
               set("enabled", e.target.checked);
-              // Switching on with an empty list: give the first box to fill in.
-              if (e.target.checked && form.products.length === 0) setProducts([""]);
+              // Switching on with no treatment ticked and an empty list: give the first box to fill in.
+              if (e.target.checked && !fromTreatments && form.products.length === 0) setProducts([""]);
             }}
           />
 
@@ -214,8 +221,30 @@ export function ChatBot() {
             </Field>
           </div>
 
-          <fieldset className="flex flex-col gap-2">
-            <legend className="font-medium">{t("products")}</legend>
+          <div className="flex flex-col gap-2">
+            <h3 className="font-medium">{t("products")}</h3>
+            <p className="text-[0.9rem] text-text-secondary">{fromTreatments ? t("productsFromTreatments") : t("productsNone")}</p>
+            {fromTreatments && (
+              <ol className="flex flex-wrap gap-2" data-testid="bot-products">
+                {source.data?.products.map((p) => (
+                  <li key={p} className="rounded-full border border-border px-3 py-1 text-[0.9rem]">
+                    {p}
+                  </li>
+                ))}
+              </ol>
+            )}
+            <Button asChild variant="secondary" className="self-start">
+              <Link href="/treatments">
+                <ListChecks aria-hidden />
+                {t("editTreatments")}
+              </Link>
+            </Button>
+          </div>
+
+          <details className="rounded-xl border border-border p-4" open={!fromTreatments && source.isSuccess}>
+          <summary className="cursor-pointer font-medium">{t("spareList")}</summary>
+          <fieldset className="mt-3 flex flex-col gap-2">
+            <legend className="sr-only">{t("spareList")}</legend>
             <p className="text-[0.9rem] text-text-secondary">{t("productsHint", { max: MAX_PRODUCTS })}</p>
             {checks.error("products") && (
               <p role="alert" className="text-[0.9rem] text-bad-text">
@@ -280,6 +309,7 @@ export function ChatBot() {
               {t("addProduct")}
             </Button>
           </fieldset>
+          </details>
 
           <details className="rounded-xl border border-border p-4">
             <summary className="cursor-pointer font-medium">{t("textsTitle")}</summary>

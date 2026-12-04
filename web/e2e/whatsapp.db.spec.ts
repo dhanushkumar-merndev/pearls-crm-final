@@ -201,13 +201,18 @@ test.describe("admin", () => {
     await expect(page.getByTestId("wa-budget").getByText(/No monthly limit/)).toBeVisible();
   });
 
-  test("chat bot: treatments and brochure link are checked before saving; the form waits for Meta", async ({ page }) => {
+  test("chat bot: spare treatments and brochure link are checked before saving; the form waits for Meta", async ({ page }) => {
     await skipIfLive(page);
     await open(page, "/admin/whatsapp");
     const bot = page.getByRole("region", { name: "Chat bot" });
     await expect(bot.getByText("Using a tap list")).toBeVisible();
+    // The tick boxes come from the Treatments page; the spare list is folded away when one is ticked.
+    await expect(bot.getByRole("link", { name: "Change on the Treatments page" })).toHaveAttribute("href", "/treatments");
     await bot.getByLabel("Answer new numbers with the chat bot").check();
+    const spare = bot.locator("details").filter({ hasText: "Spare list" });
+    if (!(await spare.evaluate((d) => (d as HTMLDetailsElement).open))) await spare.locator("summary").click();
     const first = bot.getByLabel("Treatment 1", { exact: true });
+    if ((await first.count()) === 0) await bot.getByRole("button", { name: "Add treatment" }).click();
     await expect(first).toBeVisible();
     // An earlier run may have saved a treatment: start from an empty first row.
     await first.fill("");

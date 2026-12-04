@@ -59,10 +59,11 @@ describe("settings", () => {
     expect(validateSettings("whatsapp", { quiet_start: "09:00", quiet_end: "09:00" }).ok).toBe(true);
   });
 
-  it("wa_bot: off, 5 chats a day, built-in texts; list and link checked", () => {
+  it("wa_bot: off, 5 chats a day, built-in texts; spare list and link checked", () => {
     const b = readSettings("wa_bot", {});
     expect([b.enabled, b.daily_chat_limit, b.products, b.brochure_url, b.intro_text, b.flow_id]).toEqual([false, 5, [], null, null, null]);
-    expect(validateSettings("wa_bot", { enabled: true })).toEqual({ ok: false, field: "products" });
+    // The tick boxes come from the Treatments page, so the bot can be on with an empty spare list.
+    expect(validateSettings("wa_bot", { enabled: true }).ok).toBe(true);
     expect(validateSettings("wa_bot", { enabled: true, products: ["Hair transplant", "Acne care"] }).ok).toBe(true);
     expect(validateSettings("wa_bot", { products: ["Acne", "acne"] })).toEqual({ ok: false, field: "products" });
     expect(validateSettings("wa_bot", { products: ["x".repeat(31)] })).toEqual({ ok: false, field: "products.0" });

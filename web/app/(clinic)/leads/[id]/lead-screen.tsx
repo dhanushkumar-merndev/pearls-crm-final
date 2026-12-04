@@ -517,6 +517,8 @@ function Activities({ leadId }: { leadId: string }) {
   );
 }
 
+const botList = (v: unknown) => (Array.isArray(v) && v.length ? v.map(String).join(", ") : "—");
+
 function activityText(t: ReturnType<typeof useTranslations<"leads">>, a: Activity): string {
   const d = a.data ?? {};
   switch (a.kind) {
@@ -532,6 +534,12 @@ function activityText(t: ReturnType<typeof useTranslations<"leads">>, a: Activit
         : t("act.quotationCreated", { n: Number(d.quote_no), amount: typeof d.total_paise === "number" ? formatINR(d.total_paise) : "—" });
     case "created":
       return t("act.created", { via: t(`via.${String(d.via ?? "web")}` as "via.web") });
+    case "whatsapp_bot":
+      return t("act.whatsappBot", { treatments: botList(d.products), area: String(d.location ?? "—") });
+    case "enquired_again":
+      return d.via === "whatsapp_bot"
+        ? t("act.enquiredAgainBot", { treatments: botList(d.products), area: String(d.location ?? "—") })
+        : t("act.enquired_again");
     default:
       return t.has(`act.${a.kind}`) ? t(`act.${a.kind}` as "act.note") : a.kind;
   }

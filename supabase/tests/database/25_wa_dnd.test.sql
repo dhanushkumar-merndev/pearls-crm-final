@@ -42,6 +42,7 @@ on conflict (section) do update set value = public.app_settings.value || exclude
 insert into public.app_settings (section, value) values
   ('wa_bot', '{"enabled": true, "daily_chat_limit": 5, "products": ["Hair transplant", "Acne care"]}')
 on conflict (section) do update set value = excluded.value;
+update public.treatment_templates set show_in_whatsapp = false;
 update public.wa_templates set active = false where purpose = 'appointment_booked';
 insert into public.wa_templates (id, name, language, category, status, body_text, param_count, purpose, variable_map) values
   ('25252525-1111-4000-a000-000000000001', 'dnd_test_booked', 'en', 'utility', 'APPROVED', 'Booked', 0, 'appointment_booked', '[]');

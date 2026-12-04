@@ -120,12 +120,16 @@ test.describe("as receptionist", () => {
     await page.getByLabel("Name").fill(plan);
     await page.getByLabel("Sessions").fill("6");
     await page.getByLabel("Price").fill("45000");
+    // The WhatsApp chat bot offers it (owner 04/12/2026): ticked by default, with a short label.
+    await expect(page.getByLabel("Show in the WhatsApp chat")).toBeChecked();
+    await page.getByLabel("WhatsApp label (short)").fill("E2E Rec Plan");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByLabel("Search Treatments").fill(plan);
     const row = page.getByRole("row", { name: new RegExp(plan) });
     await expect(row).toContainText("₹45,000.00");
     await expect(row).toContainText("6");
+    await expect(row).toContainText("Yes");
   });
 
   test("a receptionist can't open admin pages", async ({ page }) => {

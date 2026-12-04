@@ -164,6 +164,7 @@ export function LeadsSheet({
     "name",
     "source",
     "phone",
+    "treatment",
     "team",
     "doctor",
     "consult",
@@ -209,6 +210,7 @@ export function LeadsSheet({
           r.name,
           r.source_label ?? "",
           r.phone_e164,
+          r.treatment ?? "",
           r.assigned_name ?? "",
           r.doctor_name ?? "",
           r.consult
@@ -448,6 +450,11 @@ export function LeadsSheet({
                       <Phone aria-hidden className="size-3.5" />
                       {r.phone_e164}
                     </a>
+                  </td>
+                  <td className={cell}>
+                    <div className="w-40 truncate" title={r.treatment ?? undefined}>
+                      {r.treatment || <span className="text-text-secondary">—</span>}
+                    </div>
                   </td>
                   <td className={cell}>
                     {canAssign ? (

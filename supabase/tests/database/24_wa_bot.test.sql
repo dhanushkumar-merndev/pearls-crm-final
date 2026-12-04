@@ -56,6 +56,8 @@ insert into public.app_settings (section, value) values
   ('wa_bot', '{"enabled": true, "brochure_url": "https://example.com/brochure.pdf", "website_url": "https://example.com", "daily_chat_limit": 2,
                "products": ["Hair transplant", "Laser hair removal", "Acne care"]}')
 on conflict (section) do update set value = excluded.value;
+-- The list in these tests is the settings one (no treatment ticked for WhatsApp).
+update public.treatment_templates set show_in_whatsapp = false;
 insert into public.patients (id, uhid, full_name, phone_e164) values
   ('24242424-2222-4000-a000-000000000001', 'BOTTEST-1', 'Known Patient', '+919811024009');
 -- The lead_welcome template exists, so a normal new lead would get it.

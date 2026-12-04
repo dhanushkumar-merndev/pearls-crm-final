@@ -99,6 +99,11 @@ export function useLibraryConfig(
             render: money("default_price_paise"),
             className: "text-right tabular-nums",
           },
+          {
+            key: "show_in_whatsapp",
+            label: t("whatsappColumn"),
+            render: (r) => yesNo(r.show_in_whatsapp),
+          },
         ],
         fields: [
           { key: "name", label: t("name"), type: "text", required: true, maxLength: 200 },
@@ -136,6 +141,8 @@ export function useLibraryConfig(
           { key: "follow_up_days", label: t("followUpDays"), type: "number", min: 0, max: 3650 },
           { key: "pre_care", label: t("preCare"), type: "textarea", maxLength: 4000 },
           { key: "post_care", label: t("postCare"), type: "textarea", maxLength: 4000 },
+          { key: "show_in_whatsapp", label: t("showInWhatsapp"), type: "boolean", hint: t("showInWhatsappHint") },
+          { key: "whatsapp_label", label: t("whatsappLabel"), type: "text", maxLength: 30, hint: t("whatsappLabelHint") },
         ],
         defaults: {
           category: "procedure",
@@ -143,6 +150,7 @@ export function useLibraryConfig(
           gap_days: [0],
           pricing: "package",
           default_price_paise: 0,
+          show_in_whatsapp: true,
         },
       };
     case "rooms":

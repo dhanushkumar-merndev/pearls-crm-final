@@ -41,6 +41,7 @@ test("sales executive: new lead, remarks, surgery date, quotation, call → foll
     "Patient name",
     "Source",
     "Phone",
+    "Treatment",
     "Sales team",
     "Doctor",
     "Consultation date & time",

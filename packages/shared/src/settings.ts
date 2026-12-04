@@ -101,7 +101,8 @@ export const SETTINGS_SCHEMAS = {
     stop_reply: z.string().trim().max(1000, { error: "max" }).nullable().default(null),
   }),
   /**
-   * WhatsApp chat bot (Admin → WhatsApp → Chat bot). Texts: empty = the built-in English one;
+   * WhatsApp chat bot (Admin → WhatsApp → Chat bot). The tick boxes come from the Treatments page
+   * ("Show in the WhatsApp chat"); `products` is the spare list used only when none is ticked. Texts: empty = the built-in English one;
    * {clinic} {brochure} {website} {name} {phone} {products} {location} are filled in. Treatments: 30
    * characters and 20 items at most (Meta's tick-box limits). flow_id / flow_draft_id are set by
    * "Set up tick-box form" (wa-templates-sync), not typed.
@@ -139,8 +140,7 @@ export const SETTINGS_SCHEMAS = {
       cancel_button: botText(20),
       flow_id: z.string().regex(/^[0-9]{5,30}$/).nullable().default(null),
       flow_draft_id: z.string().regex(/^[0-9]{5,30}$/).nullable().default(null),
-    })
-    .refine((v) => !v.enabled || v.products.length > 0, { path: ["products"], error: "botNeedsProducts" }),
+    }),
   notifications: z.object({
     daily_summary_enabled: z.boolean().default(true),
     daily_summary_time: hhmm.default("20:00"),
