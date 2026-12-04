@@ -55,12 +55,14 @@ export default async function PrintBillPage({
   const received = b.payments.reduce((s, p) => s + p.amount_paise, 0);
   const balance = grand - received;
   const tax = b.cgst_paise + b.sgst_paise;
-  // #, particulars, (date), qty, rate, (disc.), (GST), amount.
-  const cols = 5 + (showDate ? 1 : 0) + (showDisc ? 1 : 0) + (hasTax ? 1 : 0);
+  // HSN / SAC in its own column when any line has one (owner 04/12/2026: "HSN code, professional").
+  const showCode = b.items.some((i) => i.hsn_sac);
+  // #, particulars, (date), (HSN/SAC), qty, rate, (disc.), (taxable, CGST %, CGST, SGST %, SGST), amount.
+  const cols = 5 + (showDate ? 1 : 0) + (showCode ? 1 : 0) + (showDisc ? 1 : 0) + (hasTax ? 5 : 0);
 
   // Final bill: lines grouped by category with a subtotal each (PLAN.md C6), and a summary.
   // GST by rate (what a tax invoice must show), from the lines. Same helper as the bill screen.
-  const { groups, byRate } = billBreakdown(b.items, { grouped: final, otherLabel: t("other") });
+  const { groups, byRate, byHsn } = billBreakdown(b.items, { grouped: final, otherLabel: t("other") });
   const age = [b.patient_strip.age !== null ? `${b.patient_strip.age} ${t("years")}` : null, g(b.patient_strip.gender || "unknown")].filter(Boolean).join(" / ");
 
   return (
@@ -123,22 +125,31 @@ export default async function PrintBillPage({
           </dl>
         </div>
 
-        <table className="items">
+        <table className={hasTax ? "items dense" : "items"} data-testid="bill-lines">
           <thead>
             <tr>
               <th className="num idx">#</th>
               <th>{t("particulars")}</th>
               {showDate && <th>{t("date")}</th>}
+              {showCode && <th>{pharmacy ? t("hsnCode") : t("hsnSac")}</th>}
               <th className="num">{t("qty")}</th>
               <th className="num">{t("rate")}</th>
               {showDisc && <th className="num">{t("discount")}</th>}
-              {hasTax && <th className="num">{t("gst")}</th>}
+              {hasTax && (
+                <>
+                  <th className="num">{t("taxable")}</th>
+                  <th className="num">{t("cgstPct")}</th>
+                  <th className="num">{t("cgst")}</th>
+                  <th className="num">{t("sgstPct")}</th>
+                  <th className="num">{t("sgst")}</th>
+                </>
+              )}
               <th className="num">{t("amount")}</th>
             </tr>
           </thead>
           <tbody>
             {groups.map(({ name: group, items }) => (
-              <GroupRows key={group || "all"} group={group} items={items} cols={cols} pharmacy={pharmacy} showDate={showDate} showDisc={showDisc} hasTax={hasTax} t={t} />
+              <GroupRows key={group || "all"} group={group} items={items} cols={cols} pharmacy={pharmacy} showDate={showDate} showCode={showCode} showDisc={showDisc} hasTax={hasTax} t={t} />
             ))}
           </tbody>
         </table>
@@ -158,7 +169,34 @@ export default async function PrintBillPage({
                 </tbody>
               </table>
             )}
-            {byRate.length > 0 && (
+            {showCode && byHsn.length > 0 && (
+              <table className="mini" data-testid="hsn-summary">
+                <caption>{t("hsnSummary")}</caption>
+                <thead>
+                  <tr>
+                    <th>{pharmacy ? t("hsnCode") : t("hsnSac")}</th>
+                    <th className="num">{t("gstRate")}</th>
+                    <th className="num">{t("taxable")}</th>
+                    <th className="num">{t("cgst")}</th>
+                    <th className="num">{t("sgst")}</th>
+                    <th className="num">{t("totalTax")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {byHsn.map((r) => (
+                    <tr key={`${r.hsn_sac}|${r.rate_bp}`}>
+                      <td>{r.hsn_sac || "—"}</td>
+                      <td className="num">{gstText(r.rate_bp)}</td>
+                      <td className="num">{money(r.taxable_paise)}</td>
+                      <td className="num">{money(r.cgst_paise)}</td>
+                      <td className="num">{money(r.sgst_paise)}</td>
+                      <td className="num">{money(r.cgst_paise + r.sgst_paise)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {!showCode && byRate.length > 0 && (
               <table className="mini">
                 <caption>{t("gstSummary")}</caption>
                 <thead>
@@ -211,10 +249,20 @@ export default async function PrintBillPage({
                   </tr>
                 )}
                 {tax > 0 && (
-                  <tr className={b.tax_inclusive ? "soft" : undefined}>
-                    <td>{b.tax_inclusive ? t("includesGst") : t("gst")}</td>
-                    <td>{formatINR(tax)}</td>
-                  </tr>
+                  <>
+                    <tr className="soft">
+                      <td>{t("taxableValue")}</td>
+                      <td>{formatINR(b.items.reduce((sum, i) => sum + i.taxable_paise, 0))}</td>
+                    </tr>
+                    <tr className={b.tax_inclusive ? "soft" : undefined}>
+                      <td>{b.tax_inclusive ? t("includesCgst") : t("cgst")}</td>
+                      <td>{formatINR(b.cgst_paise)}</td>
+                    </tr>
+                    <tr className={b.tax_inclusive ? "soft" : undefined}>
+                      <td>{b.tax_inclusive ? t("includesSgst") : t("sgst")}</td>
+                      <td>{formatINR(b.sgst_paise)}</td>
+                    </tr>
+                  </>
                 )}
                 {b.round_off_paise !== 0 && (
                   <tr>
@@ -281,6 +329,7 @@ function GroupRows({
   cols,
   pharmacy,
   showDate,
+  showCode,
   showDisc,
   hasTax,
   t,
@@ -290,6 +339,7 @@ function GroupRows({
   cols: number;
   pharmacy: boolean;
   showDate: boolean;
+  showCode: boolean;
   showDisc: boolean;
   hasTax: boolean;
   t: Awaited<ReturnType<typeof getTranslations<"printBill">>>;
@@ -303,16 +353,15 @@ function GroupRows({
         </tr>
       )}
       {items.map((i) => {
-        // Medicine details (and SAC codes) under the name instead of extra columns. A medicine
-        // carried into a final bill keeps its HSN · batch · expiry.
+        // Medicine details under the name (the HSN / SAC code has its own column). A medicine
+        // carried into a final bill keeps its batch · expiry.
         const details = pharmacy || i.pharmacy_item_id
           ? [
-              i.hsn_sac && `${t("hsn")} ${i.hsn_sac}`,
               i.batch_no && `${t("batch")} ${i.batch_no}`,
               i.expiry_date && `${t("expiry")} ${formatDate(new Date(i.expiry_date)).slice(3)}`,
               i.mfg,
             ]
-          : [i.hsn_sac && `${t("sac")} ${i.hsn_sac}`];
+          : [];
         const sub = [...details, i.kind === "carried_in" ? t("carriedFrom", { no: i.carried_from_bill_no ?? "" }) : null].filter(Boolean).join("  ·  ");
         return (
           <tr key={i.id}>
@@ -322,10 +371,19 @@ function GroupRows({
               {sub && <div className="item-sub">{sub}</div>}
             </td>
             {showDate && <td className="nowrap">{i.service_date ? formatDate(new Date(i.service_date)) : ""}</td>}
+            {showCode && <td className="nowrap">{i.hsn_sac ?? ""}</td>}
             <td className="num">{Number(i.qty)}</td>
             <td className="num">{money(i.rate_paise)}</td>
             {showDisc && <td className="num">{discountText(i)}</td>}
-            {hasTax && <td className="num">{i.gst_rate_bp > 0 ? gstText(i.gst_rate_bp) : "—"}</td>}
+            {hasTax && (
+              <>
+                <td className="num">{money(i.taxable_paise)}</td>
+                <td className="num">{i.gst_rate_bp > 0 ? gstText(i.gst_rate_bp / 2) : "—"}</td>
+                <td className="num">{money(i.cgst_paise)}</td>
+                <td className="num">{i.gst_rate_bp > 0 ? gstText(i.gst_rate_bp / 2) : "—"}</td>
+                <td className="num">{money(i.sgst_paise)}</td>
+              </>
+            )}
             <td className="num">{money(i.total_paise)}</td>
           </tr>
         );

@@ -304,6 +304,16 @@ html:has(.print-root) body {
 .print-root table.items .nowrap {
   white-space: nowrap;
 }
+/* A tax invoice (HSN, taxable, CGST, SGST columns): tighter cells so it fits A4. */
+.print-root table.items.dense th {
+  padding: 4px 3px;
+  font-size: 7pt;
+  letter-spacing: 0;
+}
+.print-root table.items.dense td {
+  padding: 4px 3px;
+  font-size: 8.5pt;
+}
 .print-root .item-name {
   font-weight: 600;
 }

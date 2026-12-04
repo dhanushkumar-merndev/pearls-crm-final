@@ -192,6 +192,7 @@
     "outside_schedule": "The doctor doesn't see patients at that time.",
     "slot_in_past": "That time has already passed.",
     "not_in_past": "That time is still to come. Untick “Already done” to book it.",
+    "stock_already_used": "That much has already been sold from this batch, so the quantity can't go that low.",
     "emi_exists": "This treatment already has an EMI plan. Cancel that receipt first to change it.",
     "emi_over_agreed": "The EMI approved amount is more than the agreed amount of the treatment.",
     "emi_down_over_approved": "The down payment can't be more than the approved amount.",
@@ -1711,6 +1712,9 @@
     "rangeTooWide": "Choose at most one year."
   },
   "bill": {
+    "hsn": "HSN",
+    "hsnSac": "HSN/SAC",
+    "hsnHint": "Empty = the medicine's own",
     "type": {
       "procedure_receipt": "Surgery bill",
       "pharmacy_invoice": "Pharmacy invoice",
@@ -2039,6 +2043,15 @@
     "ipFinal": "IP final"
   },
   "printBill": {
+    "hsnCode": "HSN",
+    "hsnSac": "HSN/SAC",
+    "cgstPct": "CGST %",
+    "sgstPct": "SGST %",
+    "hsnSummary": "Tax by HSN / SAC",
+    "totalTax": "Total tax",
+    "taxableValue": "Taxable value",
+    "includesCgst": "Includes CGST",
+    "includesSgst": "Includes SGST",
     "title": {
       "procedure_receipt": "Bill cum receipt",
       "pharmacy_invoice": "Retail invoice",
@@ -2114,6 +2127,16 @@
     "nights": "{n, plural, one {# night} other {# nights}}"
   },
   "pharmacy": {
+    "hsn": "HSN code",
+    "hsnHint": "4–8 digits, from the supplier's invoice",
+    "editPurchase": "Edit purchase",
+    "editedTimes": "{n, plural, one {edited once} other {edited # times}}",
+    "amendHint": "Change what was entered wrongly. Stock changes by the difference; the old copy is kept.",
+    "amendReason": "Reason for the change",
+    "amendReasonHint": "For example: invoice said 14, typed 10",
+    "saveChanges": "Save changes",
+    "cancelEdit": "Cancel",
+    "purchaseChanged": "Purchase {no} changed — stock updated",
     "title": "Pharmacy",
     "description": "Stock by batch, purchases from suppliers and alerts. Sales are pharmacy bills.",
     "sections": "Pharmacy sections",
@@ -2229,7 +2252,8 @@
       "damaged": "Damaged",
       "expired": "Expired (written off)",
       "supplier_return": "Returned to supplier",
-      "count_correction": "Stock count"
+      "count_correction": "Stock count",
+      "purchase_edit": "Purchase edited"
     },
     "backToPurchases": "Back to purchases",
     "purchaseTitle": "Purchase {no}",

@@ -418,7 +418,17 @@ export function BillEditor({
                     </Select>
                   )}
                 </Field>
-                <div className="flex items-end justify-between gap-2 md:col-span-4">
+                <Field
+                  label={l.kind === "pharmacy" ? t("hsn") : t("hsnSac")}
+                  className="md:col-span-2"
+                  hint={l.kind === "pharmacy" ? t("hsnHint") : undefined}
+                  error={lineError(i, "hsn_sac")}
+                >
+                  {(a) => (
+                    <Input {...a} inputMode="numeric" maxLength={8} value={l.hsn_sac} onChange={(e) => update(l.key, { hsn_sac: e.target.value.replace(/\D/g, "") })} />
+                  )}
+                </Field>
+                <div className="flex items-end justify-between gap-2 md:col-span-2">
                   <div className="text-right">
                     <p className="text-[0.9rem] text-text-secondary">{t("lineTotal")}</p>
                     <p className="text-lg font-semibold tabular-nums">{p.result ? formatINR(p.result.totalPaise) : "—"}</p>

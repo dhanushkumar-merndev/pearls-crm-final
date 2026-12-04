@@ -189,6 +189,7 @@ export function useLibraryConfig(
           { key: "name", label: t("name") },
           { key: "strength", label: t("strength") },
           { key: "form", label: t("form") },
+          { key: "hsn", label: t("hsn"), render: (r) => (r.hsn as string | null) ?? "—" },
           {
             key: "selling_price_paise",
             label: t("sellingPrice"),

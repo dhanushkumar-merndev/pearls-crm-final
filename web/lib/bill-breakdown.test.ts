@@ -46,6 +46,21 @@ describe("bill breakdown", () => {
   });
 
   it("an empty bill has no groups and no GST rows", () => {
-    expect(billBreakdown([], { grouped: true, otherLabel: "Other" })).toEqual({ groups: [], byRate: [] });
+    expect(billBreakdown([], { grouped: true, otherLabel: "Other" })).toEqual({ groups: [], byRate: [], byHsn: [] });
+  });
+
+  it("GST by HSN code and rate (owner 04/12/2026: a professional pharmacy tax invoice)", () => {
+    const lines = [
+      { category: null, hsn_sac: "30049099", gst_rate_bp: 1200, taxable_paise: 10000, cgst_paise: 600, sgst_paise: 600, total_paise: 11200 },
+      { category: null, hsn_sac: "30049099", gst_rate_bp: 1200, taxable_paise: 5000, cgst_paise: 300, sgst_paise: 300, total_paise: 5600 },
+      { category: null, hsn_sac: "30049099", gst_rate_bp: 500, taxable_paise: 2000, cgst_paise: 50, sgst_paise: 50, total_paise: 2100 },
+      { category: null, hsn_sac: null, gst_rate_bp: 1200, taxable_paise: 1000, cgst_paise: 60, sgst_paise: 60, total_paise: 1120 },
+      { category: null, hsn_sac: "90183990", gst_rate_bp: 0, taxable_paise: 3000, cgst_paise: 0, sgst_paise: 0, total_paise: 3000 },
+    ];
+    expect(billBreakdown(lines, { grouped: false, otherLabel: "Other" }).byHsn).toEqual([
+      { hsn_sac: "", rate_bp: 1200, taxable_paise: 1000, cgst_paise: 60, sgst_paise: 60 },
+      { hsn_sac: "30049099", rate_bp: 500, taxable_paise: 2000, cgst_paise: 50, sgst_paise: 50 },
+      { hsn_sac: "30049099", rate_bp: 1200, taxable_paise: 15000, cgst_paise: 900, sgst_paise: 900 },
+    ]);
   });
 });

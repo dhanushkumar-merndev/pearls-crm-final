@@ -80,6 +80,7 @@ export const ERROR_CODES = [
   "emi_over_agreed",
   "emi_down_over_approved",
   "cancel_finance_first",
+  "stock_already_used",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
