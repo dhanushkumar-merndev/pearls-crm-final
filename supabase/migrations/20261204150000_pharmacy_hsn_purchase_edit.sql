@@ -11,10 +11,11 @@
 alter table public.purchase_items add column hsn text check (hsn ~ '^[0-9]{4,8}$');
 
 alter table public.stock_movements drop constraint stock_movements_check;
+-- Compared as text: the new enum value can't be used in the transaction that adds it.
 alter table public.stock_movements add constraint stock_movements_check check (
-  kind in ('count_correction', 'purchase_edit')
-  or kind in ('opening', 'purchase', 'sale_cancel', 'patient_return') and qty > 0
-  or kind in ('sale', 'damaged', 'expired', 'supplier_return') and qty < 0);
+  kind::text in ('count_correction', 'purchase_edit')
+  or kind::text in ('opening', 'purchase', 'sale_cancel', 'patient_return') and qty > 0
+  or kind::text in ('sale', 'damaged', 'expired', 'supplier_return') and qty < 0);
 
 create table public.purchase_versions (
   id uuid primary key default gen_random_uuid(),

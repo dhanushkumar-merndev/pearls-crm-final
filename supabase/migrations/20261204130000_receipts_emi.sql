@@ -18,10 +18,24 @@ insert into public.lookup_values (kind, code, label, sort)
 values ('payment_mode', 'emi_finance', 'EMI – finance company', 60)
 on conflict do nothing;
 
--- RCPT/26-27/1 from this year on (admin can change it under Settings → Number series).
-insert into public.number_series (series_key, fy, prefix, format, padding)
-values ('payment_receipt', private.fy_label(now()), 'RCPT', '{prefix}/{fy}/{n}', 0)
-on conflict (series_key, fy) do nothing;
+-- A receipt's number: RCPT/26-27/1 from the first receipt on (admin can change it under Settings →
+-- Number series; a new financial year copies the latest prefix). The series row is made when first
+-- needed, so this file never uses the new enum value while it is being added.
+create function private.receipt_number(p_at timestamptz)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.number_series where series_key::text = 'payment_receipt') then
+    insert into public.number_series (series_key, fy, prefix, format, padding)
+    values ('payment_receipt', private.fy_label(p_at), 'RCPT', '{prefix}/{fy}/{n}', 0)
+    on conflict (series_key, fy) do nothing;
+  end if;
+  return private.take_number('payment_receipt', p_at);
+end;
+$$;
 
 create table public.payment_receipts (
   id uuid primary key,
@@ -252,7 +266,7 @@ begin
 
   insert into public.payment_receipts (id, receipt_no, patient_id, treatment_id, bill_id, admission_id, kind, received_at,
                                        total_paise, note, emi_provider, emi_approved_paise, emi_down_paise, agreed_paise, received_by)
-  values (p_client_id, private.take_number('payment_receipt', v_at), v_patient,
+  values (p_client_id, private.receipt_number(v_at), v_patient,
           coalesce(v_treatment.id, v_bill.treatment_id), v_bill.id, coalesce(v_admission, v_bill.admission_id),
           case when v_emi is not null then 'emi' else 'normal' end, v_at, v_total, nullif(btrim(p ->> 'note'), ''),
           nullif(btrim(v_emi ->> 'provider'), ''), v_approved, case when v_emi is not null then v_down end,
@@ -342,7 +356,7 @@ begin
   v_at := private.receipt_paid_at(p_received_on);
   insert into public.payment_receipts (id, receipt_no, patient_id, treatment_id, kind, received_at, total_paise, emi_plan_id,
                                        emi_provider, received_by)
-  values (p_client_id, private.take_number('payment_receipt', v_at), v_plan.patient_id, v_plan.treatment_id, 'emi_finance',
+  values (p_client_id, private.receipt_number(v_at), v_plan.patient_id, v_plan.treatment_id, 'emi_finance',
           v_at, p_amount_paise, v_plan.id, v_plan.emi_provider, v_staff)
   returning * into v_row;
   insert into public.payments (patient_id, kind, mode_id, amount_paise, reference, received_at, received_by, treatment_id, receipt_id)
