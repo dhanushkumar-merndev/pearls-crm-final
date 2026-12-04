@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   computeLine,
   dateNearToday,
+  istDateString,
   HSN_SAC_PATTERN,
   LineError,
   optionalCode,
@@ -113,6 +114,71 @@ export const paymentSchema = (outstanding: number | null) =>
         ctx.addIssue({ code: "custom", path: ["amount"], message: "payment.tooMuch" });
       }
     });
+
+/**
+ * Receive payment (owner 04/12/2026): for a treatment / bill / nothing in particular, on its day
+ * (today or up to a year back), split over modes; or EMI for a treatment: the finance company, the
+ * approved amount (not more than the agreed amount) and the down payment (not more than approved).
+ * A refund is one mode and amount.
+ */
+export const receivePaymentSchema = ({
+  outstanding,
+  agreed,
+  now = () => new Date(),
+}: {
+  outstanding: number | null;
+  agreed: number | null;
+  now?: () => Date;
+}) =>
+  z
+    .object({
+      kind: z.enum(["payment", "refund"], { error: "choose" }),
+      treatment: z.union([z.literal(""), z.uuid({ error: "choose" })]).default(""),
+      received_on: dateNearToday(366, now),
+      rows: z.array(payRow).min(1).max(10, { error: "tooMany" }),
+      note: optionalText(300),
+      emi: z.boolean(),
+      provider: optionalText(120),
+      approved: optionalPaise(),
+      down: optionalPaise(),
+      finance_paid: z.boolean(),
+    })
+    .superRefine((d, ctx) => {
+      if (d.received_on > istDateString(now())) ctx.addIssue({ code: "custom", path: ["received_on"], message: "notFuture" });
+      d.rows.forEach((r, i) => {
+        if ((r.amount ?? 0) > 0 && !r.mode) ctx.addIssue({ code: "custom", path: ["rows", i, "mode"], message: "choose" });
+        if (r.mode && !r.amount) ctx.addIssue({ code: "custom", path: ["rows", i, "amount"], message: "required" });
+      });
+      const paid = d.rows.reduce((s, r) => s + (r.amount ?? 0), 0);
+      const emi = d.kind === "payment" && d.emi;
+      if (emi) {
+        if (!d.treatment) ctx.addIssue({ code: "custom", path: ["treatment"], message: "payment.emiNeedsTreatment" });
+        if (!d.provider) ctx.addIssue({ code: "custom", path: ["provider"], message: "required" });
+        if (!d.approved) ctx.addIssue({ code: "custom", path: ["approved"], message: "required" });
+        else if (agreed !== null && agreed > 0 && d.approved > agreed)
+          ctx.addIssue({ code: "custom", path: ["approved"], message: "payment.emiOverAgreed" });
+        if ((d.down ?? 0) > (d.approved ?? 0)) ctx.addIssue({ code: "custom", path: ["down"], message: "payment.downOverApproved" });
+      }
+      const total = paid + (emi && d.finance_paid ? (d.approved ?? 0) - (d.down ?? 0) : 0);
+      if (total <= 0) ctx.addIssue({ code: "custom", path: ["rows", 0, "amount"], message: "required" });
+      if (d.kind === "payment" && outstanding !== null && total > outstanding)
+        ctx.addIssue({ code: "custom", path: ["rows", Math.max(d.rows.length - 1, 0), "amount"], message: "payment.tooMuch" });
+      if (d.kind === "refund" && d.rows.filter((r) => r.amount).length > 1)
+        ctx.addIssue({ code: "custom", path: ["rows", 1, "amount"], message: "payment.refundOneMode" });
+    });
+
+/** The finance company's money for an EMI plan: its day, at most what is still to come. */
+export const financeReceivedSchema = (pending: number, now: () => Date = () => new Date()) =>
+  z
+    .object({
+      day: dateNearToday(366, now),
+      amount: requiredPaise(1).refine((v) => v <= pending, { error: "receipts.financeTooMuch" }),
+      reference: optionalText(80),
+    })
+    .refine((d) => d.day <= istDateString(now()), { path: ["day"], error: "notFuture" });
+
+/** Admin cancels a receipt typed by mistake. */
+export const cancelReceiptSchema = z.object({ reason: requiredReason(300) });
 
 /** Use the patient's advance on a bill: more than ₹0, at most what is due and what is available. */
 export const applyAdvanceSchema = (max: number) =>

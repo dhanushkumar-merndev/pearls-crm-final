@@ -75,6 +75,11 @@ export const ERROR_CODES = [
   // Appointments → WhatsApp reminder through the clinic's own WhatsApp
   "reminder_not_upcoming",
   "no_reminder_template",
+  "not_in_past",
+  "emi_exists",
+  "emi_over_agreed",
+  "emi_down_over_approved",
+  "cancel_finance_first",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

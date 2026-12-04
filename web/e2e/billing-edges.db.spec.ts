@@ -83,11 +83,11 @@ test.describe("admin", () => {
     await page.getByRole("button", { name: "Add payment" }).click();
     await pickMode(page, "Cash");
     await dialog.getByLabel("Amount", { exact: true }).fill("5000");
-    await dialog.getByRole("button", { name: "Save payment" }).click();
+    await dialog.getByRole("button", { name: /^Save receipt/ }).click();
     await expect(dialog.getByText(/More than what is due|more than what is due/).first()).toBeVisible();
     await dialog.getByLabel("Amount", { exact: true }).fill("200");
-    await dialog.getByRole("button", { name: "Save payment" }).click();
-    await expect(page.getByText("Payment of ₹200.00 saved").first()).toBeVisible();
+    await dialog.getByRole("button", { name: /^Save receipt/ }).click();
+    await expect(page.getByText("Receipt of ₹200.00 saved").first()).toBeVisible();
 
     await page.getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Cancel bill" }).click();

@@ -68,5 +68,10 @@ internal val ERROR_STRINGS: Map<String, Int> = mapOf(
     "followup_in_past" to R.string.error_followup_in_past,
     "reminder_not_upcoming" to R.string.error_reminder_not_upcoming,
     "no_reminder_template" to R.string.error_no_reminder_template,
+    "not_in_past" to R.string.error_not_in_past,
+    "emi_exists" to R.string.error_emi_exists,
+    "emi_over_agreed" to R.string.error_emi_over_agreed,
+    "emi_down_over_approved" to R.string.error_emi_down_over_approved,
+    "cancel_finance_first" to R.string.error_cancel_finance_first,
     "unknown" to R.string.error_unknown,
 )

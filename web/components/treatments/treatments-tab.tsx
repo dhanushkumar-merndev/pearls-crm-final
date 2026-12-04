@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, Check, CirclePlus, FilePlus2, FileText, Loader2, Pencil, Play, Receipt, Save, Trash2, Undo2, UserX, Wallet } from "lucide-react";
+import { CalendarPlus, Check, CirclePlus, FilePlus2, FileText, Loader2, Pencil, Play, Printer, Receipt, Save, Trash2, Undo2, UserX, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -45,6 +45,17 @@ interface Session {
   /** Bills made for this session (or its booking's visit). */
   bills?: BillChipData[];
 }
+export interface EmiPlan {
+  receipt_id: string;
+  receipt_no: string;
+  provider: string;
+  approved_paise: number;
+  down_paise: number;
+  agreed_paise: number | null;
+  finance_paise: number;
+  finance_received_paise: number;
+  remaining_paise: number;
+}
 export interface Treatment {
   id: string;
   name: string;
@@ -67,6 +78,10 @@ export interface Treatment {
   billed_paise?: number;
   paid_paise?: number;
   due_paise?: number;
+  /** EMI plan (owner 04/12/2026): finance company, approved, down payment, finance amount and what came, remaining. */
+  emi?: EmiPlan | null;
+  /** Finance money still to come (part of due_paise). */
+  emi_pending_paise?: number;
   /** Bills for the treatment as a whole (package bill, final bill). */
   bills?: BillChipData[];
 }
@@ -104,6 +119,7 @@ export function TreatmentsTab({ patient }: { patient: PatientHit }) {
 
 function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patient: PatientHit }) {
   const t = useTranslations("treatments");
+  const r = useTranslations("receipts");
   const queryClient = useQueryClient();
   const l = useTranslations("library");
   const router = useRouter();
@@ -192,12 +208,18 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
           </p>
         </div>
         <StatusBadge kind={TREATMENT_KIND[tr.status]} label={t(`status.${tr.status}`)} />
-        {open && tr.pricing === "package" && (
+        {tr.status !== "cancelled" && (
           <Button variant="secondary" onClick={() => setDialog({ kind: "pay" })}>
             <Wallet aria-hidden />
-            {t("partPayment")}
+            {t("receivePayment")}
           </Button>
         )}
+        <Button asChild variant="ghost">
+          <a href={`/print/treatment-receipts/${tr.id}`} target="_blank" rel="noopener" title={r("printAllHint")}>
+            <Printer aria-hidden />
+            {r("printAll")}
+          </a>
+        </Button>
         <Button variant="secondary" onClick={() => setDialog({ kind: "edit" })}>
           <Pencil aria-hidden />
           {t("edit")}
@@ -210,6 +232,20 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
           <span className={tr.due_paise ? "font-semibold text-bad-text" : "text-good-text"}>
             {tr.due_paise ? t("money.due", { amount: formatINR(tr.due_paise) }) : t("money.nothingDue")}
           </span>
+        </p>
+      )}
+      {tr.emi && (
+        <p className="text-[0.95rem]" data-testid="treatment-emi">
+          {t("emiLine", {
+            provider: tr.emi.provider,
+            approved: formatINR(tr.emi.approved_paise),
+            down: formatINR(tr.emi.down_paise),
+            finance: formatINR(tr.emi.finance_paise),
+            remaining: formatINR(tr.emi.remaining_paise),
+          })}
+          {(tr.emi_pending_paise ?? 0) > 0 && (
+            <span className="ml-2 font-medium">{t("emiPending", { amount: formatINR(tr.emi_pending_paise ?? 0) })}</span>
+          )}
         </p>
       )}
       {(tr.bills ?? []).length > 0 && (

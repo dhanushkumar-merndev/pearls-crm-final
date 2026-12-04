@@ -103,17 +103,19 @@ test("follow-ups: a task needs what to do; added, then done with an outcome", as
 test("advance and refund: kept for later bills; a refund can't be more than the advance", async ({ page }) => {
   await newPatient(page, `E2E Advance ${Date.now()}`);
   await page.getByRole("tab", { name: "Bills", exact: true }).click();
-  await page.getByRole("button", { name: "Advance / refund" }).click();
+  await page.getByRole("button", { name: "Receive payment / refund" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Save advance" }).click();
+  await dialog.getByRole("button", { name: /^Save receipt/ }).click();
   await expect(dialog.getByLabel("Amount")).toHaveAttribute("aria-invalid", "true");
   await pickMode(page, "Cash");
   await dialog.getByLabel("Amount").fill("2000");
-  await dialog.getByRole("button", { name: "Save advance" }).click();
-  await expect(page.getByText("Advance of ₹2,000.00 saved").first()).toBeVisible();
+  await dialog.getByRole("button", { name: /^Save receipt/ }).click();
+  await expect(page.getByText("Receipt of ₹2,000.00 saved").first()).toBeVisible();
   await expect(page.getByText("₹2,000.00").first()).toBeVisible();
+  // The receipt is listed, ready to print.
+  await expect(page.getByTestId("receipts").getByRole("link", { name: /^Print receipt RCPT\// })).toBeVisible();
 
-  await page.getByRole("button", { name: "Advance / refund" }).click();
+  await page.getByRole("button", { name: "Receive payment / refund" }).click();
   await choose(page, dialog.getByLabel("Type"), "Refund from advance");
   await pickMode(page, "Cash");
   await dialog.getByLabel("Amount").fill("3000");

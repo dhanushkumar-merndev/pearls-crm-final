@@ -12,6 +12,7 @@ import { rpc } from "@/lib/rpc";
 import { BillingSections } from "./billing-sections";
 import { PaymentDialog } from "./payment-dialog";
 import { PaymentHistory } from "./payment-history";
+import { ReceiptsList } from "./receipts-list";
 
 interface Balance {
   billed_paise: number;
@@ -45,7 +46,7 @@ export function PatientBillsTab({ patientId }: { patientId: string }) {
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={() => setPaying(true)}>
           <Wallet aria-hidden />
-          {t("advanceOrRefund")}
+          {t("receivePayment")}
         </Button>
       </div>
       {b && (
@@ -62,6 +63,7 @@ export function PatientBillsTab({ patientId }: { patientId: string }) {
         </div>
       )}
       <BillingSections patientId={patientId} />
+      <ReceiptsList patientId={patientId} />
       <PaymentHistory patientId={patientId} />
       <Dialog open={paying} onOpenChange={setPaying}>
         {paying && <PaymentDialog patientId={patientId} onDone={() => (setPaying(false), void balance.refetch(), void dues.refetch())} />}

@@ -43,13 +43,13 @@ test("a session's bill says which session it is for, and the treatment shows its
   await expect(page).toHaveURL(/[?&]tab=care/);
   await expect(session1.getByRole("link", { name: /Open bill Draft \(Surgery bill\)/ })).toBeVisible();
 
-  // A part payment for the package counts towards the treatment.
-  await page.getByRole("button", { name: "Part payment" }).click();
+  // A payment for the treatment counts towards it.
+  await page.getByRole("button", { name: "Receive payment" }).click();
   const pay = page.getByRole("dialog");
-  await expect(pay.getByRole("heading", { name: /Part payment for Laser hair reduction/ })).toBeVisible();
+  await expect(pay.getByRole("heading", { name: /Receive payment for Laser hair reduction/ })).toBeVisible();
   await choose(page, pay.getByRole("combobox", { name: "Mode" }), "Cash");
-  await pay.getByLabel("Amount").fill("1000");
-  await pay.getByRole("button", { name: "Save advance" }).click();
+  await pay.getByLabel("Amount", { exact: true }).fill("1000");
+  await pay.getByRole("button", { name: /^Save receipt/ }).click();
   await expect(page.getByTestId("treatment-money")).toContainText("Paid ₹1,000.00");
 
   // Bills tab: the For column; a new bill first asks what it is for.
