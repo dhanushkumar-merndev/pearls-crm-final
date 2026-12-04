@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  dateNearToday,
   fromIstDateTimeLocal,
   intList,
   istDateString,
@@ -96,6 +97,10 @@ export const startTreatmentSchema = z.object({
   agreed: optionalPaise(),
   notes: optionalText(4000),
 });
+
+/** A session done on a past day (owner 04/12/2026): that day, within a year and not in the future. */
+export const sessionDoneSchema = (now: () => Date = () => new Date()) =>
+  z.object({ date: dateNearToday(366, now) }).refine((d) => d.date <= istDateString(now()), { path: ["date"], error: "notFuture" });
 
 export const TREATMENT_STATUSES = ["active", "on_hold", "completed", "closed", "cancelled"] as const;
 

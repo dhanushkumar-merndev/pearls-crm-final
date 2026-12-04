@@ -284,6 +284,7 @@ export function SlotPicker({
   value,
   onChange,
   error,
+  past = false,
 }: {
   doctorId: string | null;
   date: string;
@@ -291,6 +292,8 @@ export function SlotPicker({
   onChange: (start: string) => void;
   /** "Please choose a time slot." etc., shown under the slots. */
   error?: string;
+  /** "Already done": every slot of the day can be picked (it happened; places and the clock don't matter). */
+  past?: boolean;
 }) {
   const t = useTranslations("appt");
   const errorEl = error ? (
@@ -313,7 +316,7 @@ export function SlotPicker({
         {errorEl}
       </div>
     );
-  const reason = list.find((s) => s.blocked_reason && s.blocked_reason !== "past")?.blocked_reason;
+  const reason = past ? undefined : list.find((s) => s.blocked_reason && s.blocked_reason !== "past")?.blocked_reason;
   return (
     <div className="flex flex-col gap-2">
       {reason && <p className="text-bad-text">{t(`blocked.${reason}`)}</p>}
@@ -326,7 +329,7 @@ export function SlotPicker({
         className="grid grid-cols-3 gap-2 rounded-xl sm:grid-cols-4 aria-invalid:outline aria-invalid:outline-2 aria-invalid:outline-offset-4 aria-invalid:outline-status-critical"
       >
         {list.map((s) => {
-          const disabled = Boolean(s.blocked_reason) || s.left === 0;
+          const disabled = past ? !s.blocked_reason : Boolean(s.blocked_reason) || s.left === 0;
           const selected = value === s.start;
           return (
             <button
@@ -341,7 +344,9 @@ export function SlotPicker({
               } disabled:cursor-not-allowed disabled:opacity-45`}
             >
               <span className="font-medium tabular-nums">{formatTime(new Date(s.start))}</span>
-              <span className="text-[0.9rem]">{s.blocked_reason ? t(`blocked.${s.blocked_reason}`) : t("left", { n: s.left })}</span>
+              {!past && (
+                <span className="text-[0.9rem]">{s.blocked_reason ? t(`blocked.${s.blocked_reason}`) : t("left", { n: s.left })}</span>
+              )}
             </button>
           );
         })}

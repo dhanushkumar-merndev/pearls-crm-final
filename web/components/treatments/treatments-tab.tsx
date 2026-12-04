@@ -17,7 +17,7 @@ import type { PatientHit } from "@/components/patients/patient-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Field, Select, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, Select, Textarea } from "@/components/ui/form";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { RowSkeletons } from "@/components/ui/skeletons";
@@ -25,7 +25,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { ScannerDialog } from "@/components/scan/scanner-dialog";
 import { viewUrls } from "@/lib/upload";
 import { newId, rpc } from "@/lib/rpc";
-import { editTreatmentSchema, removeSessionSchema, startTreatmentSchema } from "@/lib/schemas/clinical";
+import { editTreatmentSchema, removeSessionSchema, sessionDoneSchema, startTreatmentSchema } from "@/lib/schemas/clinical";
 import { useFeedback } from "@/lib/use-feedback";
 import { useZodForm } from "@/lib/use-zod-form";
 import type { StatusKind } from "@pearl/shared";
@@ -109,7 +109,12 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
   const router = useRouter();
   const { failed } = useFeedback();
   const [dialog, setDialog] = useState<
-    { kind: "edit" } | { kind: "remove"; session: Session } | { kind: "book"; session: Session } | { kind: "pay" } | null
+    | { kind: "edit" }
+    | { kind: "remove"; session: Session }
+    | { kind: "done"; session: Session }
+    | { kind: "book"; session: Session }
+    | { kind: "pay" }
+    | null
   >(null);
   const back = `/patients/${patient.id}?tab=care`;
   // "Bill" on a session: a procedure bill already linked to it (and its treatment, visit, doctor).
@@ -140,10 +145,11 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
     void queryClient.invalidateQueries({ queryKey: ["patient_appointments", patient.id] });
   };
   const setStatus = useMutation({
-    mutationFn: ({ session, status }: { session: Session; status: SessionStatus }) =>
+    mutationFn: ({ session, status, date }: { session: Session; status: SessionStatus; date?: string }) =>
       rpc<{ book_next: { session_id: string; seq: number; suggested_date: string } | null }>("set_session_status", {
         p_session_id: session.id,
         p_status: status,
+        ...(date ? { p_date: date } : {}),
       }),
     onSuccess: (res, v) => {
       refresh();
@@ -250,7 +256,16 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
               </Button>
             )}
             {open && (s.status === "planned" || s.status === "missed" || s.status === "booked") && (
-              <Button variant="ghost" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ session: s, status: "done" })}>
+              <Button
+                variant="ghost"
+                disabled={setStatus.isPending}
+                onClick={() =>
+                  // Planned for an earlier day (and not booked): ask which day it was done.
+                  s.status !== "booked" && s.planned_date < istDateString(new Date())
+                    ? setDialog({ kind: "done", session: s })
+                    : setStatus.mutate({ session: s, status: "done" })
+                }
+              >
                 <Check aria-hidden />
                 {t("markDone")}
               </Button>
@@ -285,6 +300,13 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
       <Dialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)}>
         {dialog?.kind === "edit" && <EditDialog treatment={tr} onDone={() => (setDialog(null), refresh())} />}
         {dialog?.kind === "remove" && <RemoveDialog session={dialog.session} onDone={() => (setDialog(null), refresh())} />}
+        {dialog?.kind === "done" && (
+          <DoneDialog
+            session={dialog.session}
+            busy={setStatus.isPending}
+            onSave={(date) => setStatus.mutate({ session: dialog.session, status: "done", date }, { onSuccess: () => setDialog(null) })}
+          />
+        )}
         {dialog?.kind === "pay" && (
           <PaymentDialog patientId={patient.id} forTreatment={{ id: tr.id, name: tr.name }} onDone={() => (setDialog(null), refresh())} />
         )}
@@ -316,6 +338,35 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
 }
 
 
+function DoneDialog({ session, busy, onSave }: { session: Session; busy: boolean; onSave: (date: string) => void }) {
+  const t = useTranslations("treatments");
+  const today = istDateString(new Date());
+  const [date, setDate] = useState(session.planned_date < today ? session.planned_date : today);
+  const checks = useZodForm(sessionDoneSchema());
+  return (
+    <DialogContent
+      title={t("doneTitle", { n: session.seq })}
+      description={t("doneHint")}
+      footer={
+        <Button
+          disabled={busy}
+          onClick={() => {
+            const d = checks.validate({ date });
+            if (d) onSave(d.date);
+          }}
+        >
+          <Check aria-hidden />
+          {t("markDone")}
+        </Button>
+      }
+    >
+      <Field label={t("doneDate")} error={checks.error("date")}>
+        {(a) => <DatePicker {...a} value={date} max={today} onChange={(v) => (setDate(v), checks.clear("date"))} />}
+      </Field>
+    </DialogContent>
+  );
+}
+
 function StartDialog({ patient, onDone }: { patient: PatientHit; onDone: () => void }) {
   const t = useTranslations("treatments");
   const queryClient = useQueryClient();
@@ -326,7 +377,10 @@ function StartDialog({ patient, onDone }: { patient: PatientHit; onDone: () => v
   const [price, setPrice] = useState<number | null>(0);
   const [agreedTyped, setAgreed] = useState<number | null>(null);
   const [agreedTouched, setAgreedTouched] = useState(false);
+  // Started on an earlier day (owner 04/12/2026): the sessions planned up to today are already done.
+  const [doneSoFar, setDoneSoFar] = useState(true);
   const [clientId] = useState(newId);
+  const today = istDateString(new Date());
   // The price sales agreed with the patient (their lead's "Amount finalised") starts the agreed price.
   const leads = useQuery({
     queryKey: ["patient_leads", patient.id],
@@ -365,6 +419,7 @@ function StartDialog({ patient, onDone }: { patient: PatientHit; onDone: () => v
           price_paise: d.price,
           agreed_price_paise: d.agreed,
           notes: d.notes,
+          ...(d.start < today && doneSoFar ? { done_until: today } : {}),
         },
         p_client_id: clientId,
       }),
@@ -405,6 +460,15 @@ function StartDialog({ patient, onDone }: { patient: PatientHit; onDone: () => v
         <Field label={t("startDate")} error={checks.error("start")}>
           {(a) => <DatePicker {...a} value={form.start} onChange={(v) => setField("start", v)} />}
         </Field>
+        {form.start && form.start < today && (
+          <Checkbox
+            className="sm:col-span-2"
+            label={t("doneSoFar")}
+            hint={t("doneSoFarHint")}
+            checked={doneSoFar}
+            onChange={(e) => setDoneSoFar(e.target.checked)}
+          />
+        )}
         <Field label={t("sessions")} error={checks.error("sessions")}>
           {(a) => <Input {...a} type="number" min={1} max={100} value={form.sessions} onChange={(e) => setField("sessions", e.target.value)} />}
         </Field>

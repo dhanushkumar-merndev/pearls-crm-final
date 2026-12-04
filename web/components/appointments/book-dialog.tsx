@@ -1,20 +1,20 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, UserPlus } from "lucide-react";
+import { CalendarCheck, CalendarPlus, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { formatDateTime, istDateString } from "@pearl/shared";
+import { formatDateTime, fromIstDateTimeLocal, istDateString, istDateTimeLocal } from "@pearl/shared";
 import { LibraryCombobox, type LibraryItem } from "@/components/library-combobox";
 import { PatientPicker, type PatientHit } from "@/components/patients/patient-picker";
 import { Button } from "@/components/ui/button";
 import { DialogContent } from "@/components/ui/dialog";
 import { Checkbox, Field, Select, Textarea } from "@/components/ui/form";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DatePicker, TimePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { newId, rpc } from "@/lib/rpc";
-import { APPT_TYPES, bookSchema, walkInSchema } from "@/lib/schemas/appointments";
+import { APPT_TYPES, bookSchema, pastBookSchema, walkInSchema } from "@/lib/schemas/appointments";
 import { useFeedback } from "@/lib/use-feedback";
 import { useZodForm } from "@/lib/use-zod-form";
 import { SlotPicker } from "./appointment-actions";
@@ -54,8 +54,16 @@ export function BookDialog({
   const [type, setType] = useState<(typeof APPT_TYPES)[number]>(session ? "session" : "consultation");
   const [notes, setNotes] = useState("");
   const [confirm, setConfirm] = useState(false);
+  // "Already done" (owner 04/12/2026): record a visit / surgery that already happened, on a past day.
+  const [past, setPast] = useState(false);
+  const [time, setTime] = useState("");
+  const [minutes, setMinutes] = useState("");
   const [clientId] = useState(newId);
   const checks = useZodForm(bookSchema);
+  const pastChecks = useZodForm(pastBookSchema());
+  const err = (k: string) => (past ? pastChecks.error(k) : checks.error(k));
+  const clear = (k: string) => (checks.clear(k), pastChecks.clear(k));
+  const today = istDateString(new Date());
 
   const book = useMutation({
     mutationFn: (d: { who: string; doctor: string; slot: string; type: string; notes: string | null; confirm: boolean }) =>
@@ -84,21 +92,59 @@ export function BookDialog({
     },
   });
 
+  const record = useMutation({
+    mutationFn: (d: { who: string; doctor: string; date: string; time: string; minutes: number | null; type: string; notes: string | null }) =>
+      rpc("record_past_appointment", {
+        p: {
+          patient_id: d.who,
+          doctor_id: d.doctor,
+          slot_start: fromIstDateTimeLocal(`${d.date}T${d.time}`),
+          minutes: d.minutes,
+          type: d.type,
+          notes: d.notes,
+          ...(session ? { treatment_id: session.treatmentId, session_id: session.sessionId } : {}),
+        },
+        p_client_id: clientId,
+      }),
+    onSuccess: (_, d) => {
+      saved(t("recordedDone", { when: formatDateTime(new Date(fromIstDateTimeLocal(`${d.date}T${d.time}`)!)) }));
+      for (const key of ["slot_board", "today_board", "appointments_table", "patient_appointments", "free_slots", "patient_treatments", "sessions_due", "patient_timeline", "care_tab"]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      onDone();
+    },
+    onError: failed,
+  });
+  const busy = book.isPending || record.isPending;
+
   return (
     <DialogContent
       wide
       title={session ? t("bookSessionTitle", { what: session.label }) : t("bookTitle")}
       footer={
-        <Button
-          disabled={book.isPending}
-          onClick={() => {
-            const d = checks.validate({ who: lead ? { id: lead.id } : patient, doctor, date, slot, type, notes, confirm });
-            if (d) book.mutate(d);
-          }}
-        >
-          <CalendarPlus aria-hidden />
-          {book.isPending ? t("booking") : t("book")}
-        </Button>
+        past ? (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              const d = pastChecks.validate({ who: patient, doctor, date, time, minutes, type, notes });
+              if (d) record.mutate(d);
+            }}
+          >
+            <CalendarCheck aria-hidden />
+            {record.isPending ? t("booking") : t("recordDone")}
+          </Button>
+        ) : (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              const d = checks.validate({ who: lead ? { id: lead.id } : patient, doctor, date, slot, type, notes, confirm });
+              if (d) book.mutate(d);
+            }}
+          >
+            <CalendarPlus aria-hidden />
+            {book.isPending ? t("booking") : t("book")}
+          </Button>
+        )
       }
     >
       <div className="flex flex-col gap-4">
@@ -106,8 +152,8 @@ export function BookDialog({
           <p className="rounded-xl border border-border bg-secondary p-3">{t("forLead", { name: lead.name })}</p>
         ) : (
           <div className="flex flex-wrap items-start gap-3">
-            <Field label={t("patient")} error={checks.error("who")} className="min-w-64 flex-1">
-              {(a) => <PatientPicker {...a} value={patient} onChange={(p) => (setPatient(p), checks.clear("who"))} />}
+            <Field label={t("patient")} error={err("who")} className="min-w-64 flex-1">
+              {(a) => <PatientPicker {...a} value={patient} onChange={(p) => (setPatient(p), clear("who"))} />}
             </Field>
             <Button asChild variant="ghost" className="mt-7">
               <Link href="/patients/new" target="_blank">
@@ -117,14 +163,30 @@ export function BookDialog({
             </Button>
           </div>
         )}
+        {!lead && (
+          <Checkbox
+            label={t("alreadyDone")}
+            hint={t("alreadyDoneHint")}
+            checked={past}
+            onChange={(e) => {
+              setPast(e.target.checked);
+              setSlot(null);
+              setTime("");
+              // A past visit: start on today (or the day already chosen, if it isn't in the future).
+              if (e.target.checked && date > today) setDate(today);
+            }}
+          />
+        )}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={t("doctor")} error={checks.error("doctor")}>
-            {(a) => <LibraryCombobox {...a} kind="doctor" value={doctor} onChange={(d) => (setDoctor(d), setSlot(null), checks.clear("doctor"))} />}
+          <Field label={t("doctor")} error={err("doctor")}>
+            {(a) => <LibraryCombobox {...a} kind="doctor" value={doctor} onChange={(d) => (setDoctor(d), setSlot(null), clear("doctor"))} />}
           </Field>
-          <Field label={t("date")} error={checks.error("date")}>
-            {(a) => <DatePicker {...a} value={date} onChange={(v) => (setDate(v), setSlot(null), checks.clear("date"))} />}
+          <Field label={past ? t("doneOn") : t("date")} error={err("date")}>
+            {(a) => (
+              <DatePicker {...a} value={date} max={past ? today : undefined} onChange={(v) => (setDate(v), setSlot(null), setTime(""), clear("date"))} />
+            )}
           </Field>
-          <Field label={t("type")} error={checks.error("type")}>
+          <Field label={t("type")} error={err("type")}>
             {(a) => (
               <Select {...a} value={type} onChange={(e) => setType(e.target.value as (typeof APPT_TYPES)[number])}>
                 {APPT_TYPES.map((x) => (
@@ -136,11 +198,41 @@ export function BookDialog({
             )}
           </Field>
         </div>
-        <SlotPicker doctorId={doctor?.id ?? null} date={date} value={slot} onChange={(v) => (setSlot(v), checks.clear("slot"))} error={checks.error("slot")} />
-        <Field label={t("notes")} error={checks.error("notes")}>
-          {(a) => <Textarea {...a} rows={2} maxLength={1000} value={notes} onChange={(e) => (setNotes(e.target.value), checks.clear("notes"))} />}
+        {past ? (
+          <>
+            <SlotPicker
+              past
+              doctorId={doctor?.id ?? null}
+              date={date}
+              value={time && date ? fromIstDateTimeLocal(`${date}T${time}`) : null}
+              onChange={(v) => (setTime(istDateTimeLocal(new Date(v)).slice(11)), clear("time"))}
+            />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label={t("doneAt")} hint={t("doneAtHint")} error={pastChecks.error("time")}>
+                {(a) => <TimePicker {...a} step={5} value={time} onChange={(v) => (setTime(v), clear("time"))} />}
+              </Field>
+              <Field label={t("minutes")} hint={t("minutesHint")} error={pastChecks.error("minutes")}>
+                {(a) => (
+                  <Input
+                    {...a}
+                    type="number"
+                    inputMode="numeric"
+                    min={5}
+                    max={720}
+                    value={minutes}
+                    onChange={(e) => (setMinutes(e.target.value), clear("minutes"))}
+                  />
+                )}
+              </Field>
+            </div>
+          </>
+        ) : (
+          <SlotPicker doctorId={doctor?.id ?? null} date={date} value={slot} onChange={(v) => (setSlot(v), checks.clear("slot"))} error={checks.error("slot")} />
+        )}
+        <Field label={t("notes")} error={err("notes")}>
+          {(a) => <Textarea {...a} rows={2} maxLength={1000} value={notes} onChange={(e) => (setNotes(e.target.value), clear("notes"))} />}
         </Field>
-        <Checkbox label={t("confirmNow")} hint={t("confirmNowHint")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+        {!past && <Checkbox label={t("confirmNow")} hint={t("confirmNowHint")} checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />}
       </div>
     </DialogContent>
   );
