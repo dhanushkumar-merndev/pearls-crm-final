@@ -142,7 +142,9 @@ export function SelfRegistration({ token, siteKey }: { token: string; siteKey: s
           <Field label={t("gender")} error={err("gender")}>
             {(a) => (
               <Select {...a} value={form.gender} onChange={(e) => set("gender", e.target.value)}>
-                {GENDERS.map((x) => (
+                {/* TEMPORARY (04/12/2026): the live public-form function still has the old gender list;
+                    show Transgender here again once it is redeployed (needs the CRM's Supabase token). */}
+                {GENDERS.filter((x) => x !== "transgender").map((x) => (
                   <option key={x} value={x}>
                     {g(x)}
                   </option>
