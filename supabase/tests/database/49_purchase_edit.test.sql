@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(16);
+select plan(18);
 
 create function pg_temp.login(p_id uuid)
 returns void
@@ -91,6 +91,24 @@ select throws_ok($$ select public.amend_purchase('49494949-7777-4000-a000-000000
 select pg_temp.login('49494949-0000-4000-a000-0000000000c1');
 select throws_ok($$ select public.amend_purchase('49494949-7777-4000-a000-000000000001',
   jsonb_build_object('items', pg_temp.items(13, 3200)), 3, 'sales try') $$, 'P0001', 'not_allowed', 'sales can''t edit purchases');
+
+-- 05/12: a medicine whose own record says GST 0 takes the supplier invoice's rate when the purchase is
+-- posted, and each batch on sale carries the invoice's GST and HSN for the bill line.
+select pg_temp.login(null);
+insert into public.pharmacy_items (id, name, form, gst_rate_bp, mrp_paise, selling_price_paise)
+values ('49494949-6666-4000-a000-000000000009', 'P49 Pantosec', 'Tab', 0, 1480, 1480);
+select pg_temp.login('49494949-0000-4000-a000-0000000000b1');
+select public.save_purchase(jsonb_build_object('supplier_id', '49494949-5555-4000-a000-000000000001', 'invoice_no', 'P49-9',
+  'items', jsonb_build_array(jsonb_build_object('item_id', '49494949-6666-4000-a000-000000000009', 'batch_no', 'PT1',
+    'expiry_date', (select exp from d), 'qty', 20, 'purchase_price_paise', 1000, 'mrp_paise', 1480, 'gst_rate_bp', 500, 'hsn', '30049039'))),
+  '49494949-7777-4000-a000-000000000009');
+select public.post_purchase('49494949-7777-4000-a000-000000000009',
+  (select version from public.purchases where id = '49494949-7777-4000-a000-000000000009'));
+select is((select gst_rate_bp from public.pharmacy_items where id = '49494949-6666-4000-a000-000000000009'), 500,
+  'a medicine at GST 0 takes the invoice''s 5%');
+select is((public.batches_for_sale('49494949-6666-4000-a000-000000000009') -> 0 ->> 'gst_rate_bp')
+          || ' ' || (public.batches_for_sale('49494949-6666-4000-a000-000000000009') -> 0 ->> 'hsn'), '500 30049039',
+  'the batch on sale carries the invoice''s GST and HSN');
 
 select * from finish();
 rollback;

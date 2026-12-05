@@ -17,4 +17,7 @@ export interface SaleBatch {
   mrp_paise: number;
   selling_price_paise: number;
   expired: boolean;
+  /** GST and HSN on the supplier invoice this batch came in on (05/12/2026). */
+  gst_rate_bp?: number | null;
+  hsn?: string | null;
 }

@@ -42,6 +42,11 @@ export function MedicinePicker({
   const rateFor = (b: SaleBatch | null, medicine: LibraryItem | null, fallback: number | null) =>
     b ? b.selling_price_paise || b.mrp_paise || ((medicine?.defaults ?? {}) as ItemDefaults).price_paise || 0 : fallback;
 
+  // GST and HSN: the supplier invoice the batch came in on, else the medicine's own (owner 05/12/2026:
+  // a medicine bought at 5% showed 0% because its own record was never filled in).
+  const gstFor = (b: SaleBatch | null, d: ItemDefaults) => (b?.gst_rate_bp ? b.gst_rate_bp : (d.gst_rate_bp ?? 0));
+  const hsnFor = (b: SaleBatch | null, d: ItemDefaults) => b?.hsn || d.hsn || "";
+
   async function pickMedicine(m: LibraryItem | null) {
     const d = (m?.defaults ?? {}) as ItemDefaults;
     // FEFO: the first batch that can be sold is chosen straight away.
@@ -51,8 +56,8 @@ export function MedicinePicker({
       medicine: m,
       batch_id: first?.id ?? null,
       description: m ? [m.label, m.subtitle?.split(" · ").slice(0, 2).join(" ")].filter(Boolean).join(" ") : cur.description,
-      gst_rate_bp: d.gst_rate_bp ?? 0,
-      hsn_sac: d.hsn ?? "",
+      gst_rate_bp: gstFor(first, d),
+      hsn_sac: hsnFor(first, d),
       rate_paise: rateFor(first, m, d.price_paise ?? null),
     }));
   }
@@ -84,7 +89,12 @@ export function MedicinePicker({
         {(a) => (
           <Select {...a} value={line.batch_id ?? ""} disabled={!line.medicine} onChange={(e) => {
             const b = batches.data?.find((x) => x.id === e.target.value) ?? null;
-            update({ batch_id: b?.id ?? null, rate_paise: rateFor(b, line.medicine, line.rate_paise) });
+            const d = (line.medicine?.defaults ?? {}) as ItemDefaults;
+            update({
+              batch_id: b?.id ?? null,
+              rate_paise: rateFor(b, line.medicine, line.rate_paise),
+              ...(b?.gst_rate_bp ? { gst_rate_bp: b.gst_rate_bp, hsn_sac: hsnFor(b, d) } : {}),
+            });
           }}>
             <option value="">{t("chooseBatch")}</option>
             {line.batch_id && !chosen && <option value={line.batch_id}>{line.rest.batch_no ?? "…"}</option>}
