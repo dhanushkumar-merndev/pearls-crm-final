@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(36);
+select plan(37);
 
 create function pg_temp.login(p_id uuid)
 returns void
@@ -141,6 +141,14 @@ select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id
 select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
   'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 100, 'part', 'down'))), gen_random_uuid()) $$,
   'P0001', 'invalid_input', 'no parts without EMI');
+-- 05/12: a cancelled treatment owes nothing (only what its finalized bills still owe).
+select public.start_treatment('{"patient_id":"48484848-1111-4000-a000-000000000001","name":"R48 Duplicate","sessions":1,
+  "price_paise":2700000,"agreed_price_paise":2700000}', '48484848-4444-4000-a000-000000000009');
+select public.update_treatment('48484848-4444-4000-a000-000000000009', '{"status":"cancelled"}',
+  (select version from public.patient_treatments where id = '48484848-4444-4000-a000-000000000009'), 'started twice by mistake');
+select pg_temp.login(null);
+select is(pg_temp.money('48484848-4444-4000-a000-000000000009') ->> 'due_paise', '0', 'a cancelled treatment shows nothing due');
+select pg_temp.login('48484848-0000-4000-a000-0000000000b1');
 -- 05/12: "EMI – finance company" is never a way the patient pays (it double-counted the finance money).
 select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
   'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(jsonb_build_object('mode_id', (select fin from k), 'amount_paise', 500000, 'part', 'down')),
