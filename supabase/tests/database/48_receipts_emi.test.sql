@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(33);
+select plan(36);
 
 create function pg_temp.login(p_id uuid)
 returns void
@@ -33,6 +33,7 @@ create temp table k on commit drop as
   select (select id from public.lookup_values where kind = 'payment_mode' and code = 'upi') as upi,
          (select id from public.lookup_values where kind = 'payment_mode' and code = 'cash') as cash,
          (select id from public.lookup_values where kind = 'payment_mode' and code = 'card') as card,
+         (select id from public.lookup_values where kind = 'payment_mode' and code = 'emi_finance') as fin,
          (select id from public.lookup_values where kind = 'bill_category' and code = 'procedure') as cat,
          (now() at time zone 'Asia/Kolkata')::date as today;
 grant select on k to authenticated;
@@ -140,6 +141,16 @@ select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id
 select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
   'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 100, 'part', 'down'))), gen_random_uuid()) $$,
   'P0001', 'invalid_input', 'no parts without EMI');
+-- 05/12: "EMI – finance company" is never a way the patient pays (it double-counted the finance money).
+select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
+  'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(jsonb_build_object('mode_id', (select fin from k), 'amount_paise', 500000, 'part', 'down')),
+  'emi', jsonb_build_object('provider', 'X', 'approved_paise', 3000000, 'down_paise', 500000, 'finance_paid', true)), gen_random_uuid()) $$,
+  'P0001', 'emi_finance_mode', 'the finance company''s mode can''t be chosen in Paid by');
+select throws_ok($$ select public.add_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001', 'kind', 'advance',
+  'mode_id', (select fin from k), 'amount_paise', 100), gen_random_uuid()) $$,
+  'P0001', 'emi_finance_mode', 'nor for an advance or refund');
+select is((select count(*)::int from jsonb_array_elements(public.library_search('payment_mode', 'EMI') -> 'items') i
+           where i.value ->> 'label' = 'EMI – finance company'), 0, 'the mode picker doesn''t list it');
 -- Finance paid at once: one receipt with the down payment and the finance money.
 select is((public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
   'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 500000, 'part', 'down')),

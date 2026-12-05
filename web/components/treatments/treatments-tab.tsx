@@ -19,7 +19,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Checkbox, Field, Select, Textarea } from "@/components/ui/form";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/input";
+import { FieldError, Input } from "@/components/ui/input";
 import { RowSkeletons } from "@/components/ui/skeletons";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ScannerDialog } from "@/components/scan/scanner-dialog";
@@ -426,6 +426,17 @@ function StartDialog({ patient, onDone }: { patient: PatientHit; onDone: () => v
   // Started on an earlier day (owner 04/12/2026): the sessions planned up to today are already done.
   const [doneSoFar, setDoneSoFar] = useState(true);
   const [clientId] = useState(newId);
+  // Owner 05/12/2026: the same treatment was started four times by mistake. If an open one has this
+  // name, say so and ask for a tick before starting a second one.
+  const existing = useQuery({
+    queryKey: ["patient_treatments", patient.id],
+    queryFn: () => rpc<Treatment[]>("patient_treatments_list", { p_patient_id: patient.id }),
+  });
+  const same = (existing.data ?? []).find(
+    (x) => (x.status === "active" || x.status === "on_hold") && x.name.trim().toLowerCase() === form.name.trim().toLowerCase() && form.name.trim() !== "",
+  );
+  const [secondOk, setSecondOk] = useState(false);
+  const [secondError, setSecondError] = useState(false);
   const today = istDateString(new Date());
   // The price sales agreed with the patient (their lead's "Amount finalised") starts the agreed price.
   const leads = useQuery({
@@ -485,6 +496,7 @@ function StartDialog({ patient, onDone }: { patient: PatientHit; onDone: () => v
           disabled={start.isPending}
           onClick={() => {
             const d = checks.validate({ ...form, template, doctor, price, agreed });
+            if (d && same && !secondOk) return setSecondError(true);
             if (d) start.mutate(d);
           }}
         >
@@ -503,6 +515,19 @@ function StartDialog({ patient, onDone }: { patient: PatientHit; onDone: () => v
         <Field label={t("doctor")} error={checks.error("doctor")}>
           {(a) => <LibraryCombobox {...a} kind="doctor" value={doctor} onChange={setDoctor} />}
         </Field>
+        {same && (
+          <div className="flex flex-col gap-1 rounded-xl border border-border p-3 sm:col-span-2" data-testid="treatment-duplicate">
+            <p className="font-medium text-status-warning">
+              {t("duplicate", { name: same.name, status: t(`status.${same.status}`), date: formatDate(new Date(same.start_date)) })}
+            </p>
+            <Checkbox
+              label={t("duplicateOk")}
+              checked={secondOk}
+              onChange={(e) => (setSecondOk(e.target.checked), setSecondError(false))}
+            />
+            {secondError && <FieldError>{t("duplicateTick")}</FieldError>}
+          </div>
+        )}
         <Field label={t("startDate")} error={checks.error("start")}>
           {(a) => <DatePicker {...a} value={form.start} onChange={(v) => setField("start", v)} />}
         </Field>

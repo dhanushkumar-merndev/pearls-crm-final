@@ -239,7 +239,8 @@
     "reminder_not_upcoming": "A reminder can only be sent before the visit.",
     "no_reminder_template": "No approved reminder message is set up. Admin → WhatsApp → Templates: give one the purpose “Booking reminder”.",
     "emi_down_unpaid": "Take the whole down payment on this receipt and choose how it was paid.",
-    "emi_remaining_over": "More than the remaining amount (agreed − approved)."
+    "emi_remaining_over": "More than the remaining amount (agreed − approved).",
+    "emi_finance_mode": "“EMI – finance company” isn't a way the patient pays. The finance company's money is added by “The finance company has already paid” or “Finance received”."
   },
   "common": {
     "saved": "Saved ✓",
@@ -1718,7 +1719,10 @@
         "down": "EMI down payment",
         "remaining": "Remaining (agreed − approved)"
       }
-    }
+    },
+    "duplicate": "This patient already has “{name}” ({status}, started {date}). Starting it again makes a second copy with its own amount due.",
+    "duplicateOk": "Yes, start a second one",
+    "duplicateTick": "Tick the box to start a second one, or close this and use the one already started."
   },
   "sessionsDue": {
     "title": "Sessions to book",

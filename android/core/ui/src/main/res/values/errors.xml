@@ -70,6 +70,7 @@
     <string name="error_emi_down_over_approved">The down payment can\'t be more than the approved amount.</string>
     <string name="error_emi_down_unpaid">Take the whole down payment on this receipt and choose how it was paid.</string>
     <string name="error_emi_remaining_over">More than the remaining amount (agreed − approved).</string>
+    <string name="error_emi_finance_mode">“EMI – finance company” isn\'t a way the patient pays. The finance company\'s money is added by “The finance company has already paid” or “Finance received”.</string>
     <string name="error_cancel_finance_first">Cancel the finance company\'s receipt first.</string>
     <string name="error_stock_already_used">That much has already been sold from this batch, so the quantity can\'t go that low.</string>
     <string name="error_unknown">Something went wrong. Please try again.</string>

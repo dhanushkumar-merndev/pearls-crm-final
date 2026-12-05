@@ -172,3 +172,36 @@ test("EMI down payment split over modes + remaining now on one receipt; payments
   await expect(page).toHaveURL(/tab=care#treatment-/);
   await expect(page.getByTestId("treatment-payments").getByRole("row").filter({ hasText: "Refund" })).toContainText("−₹500.00");
 });
+
+// Owner 05/12/2026 (Mrs Syeda Shaziya's file): the same treatment started four times, and the
+// finance company's mode picked in "Paid by" (counted twice). Both are now stopped.
+test("starting an open treatment again needs a tick; the finance company's mode isn't offered in Paid by", async ({ page }) => {
+  await newPatient(page, `E2E Dup ${Date.now()}`);
+  await page.getByRole("tab", { name: "Care" }).click();
+  const startOne = async () => {
+    await page.getByRole("button", { name: "Start treatment" }).click();
+    const d = page.getByRole("dialog");
+    await d.getByLabel("Name on bills").fill("E2E Abdominoplasty");
+    await d.getByLabel("Price", { exact: true }).fill("270000");
+    return d;
+  };
+  let d = await startOne();
+  await expect(d.getByTestId("treatment-duplicate")).toHaveCount(0);
+  await d.getByRole("button", { name: "Start treatment" }).click();
+  await expect(page.getByText("Treatment started ✓")).toBeVisible();
+
+  d = await startOne();
+  await expect(d.getByTestId("treatment-duplicate")).toContainText("already has “E2E Abdominoplasty”");
+  await d.getByRole("button", { name: "Start treatment" }).click();
+  await expect(d.getByText("Tick the box to start a second one")).toBeVisible();
+  await d.getByLabel("Yes, start a second one").check();
+  await d.getByRole("button", { name: "Start treatment" }).click();
+  await expect(page.getByText("Treatment started ✓").first()).toBeVisible();
+
+  // Paid by: the mode list has no "EMI – finance company".
+  await page.getByRole("button", { name: "Receive payment" }).first().click();
+  const pay = page.getByRole("dialog");
+  await pay.getByRole("combobox", { name: "Mode" }).click();
+  await expect(page.getByRole("option", { name: "Cash" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "EMI – finance company" })).toHaveCount(0);
+});

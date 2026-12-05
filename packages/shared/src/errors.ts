@@ -81,6 +81,7 @@ export const ERROR_CODES = [
   "emi_down_over_approved",
   "emi_down_unpaid",
   "emi_remaining_over",
+  "emi_finance_mode",
   "cancel_finance_first",
   "stock_already_used",
 ] as const;
