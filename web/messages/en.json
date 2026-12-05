@@ -237,7 +237,9 @@
     "templates_off": "Template messages are switched off (Admin → WhatsApp → Template messages).",
     "budget_reached": "This month's WhatsApp budget is used up, so template messages are paused (Admin → WhatsApp → Monthly budget).",
     "reminder_not_upcoming": "A reminder can only be sent before the visit.",
-    "no_reminder_template": "No approved reminder message is set up. Admin → WhatsApp → Templates: give one the purpose “Booking reminder”."
+    "no_reminder_template": "No approved reminder message is set up. Admin → WhatsApp → Templates: give one the purpose “Booking reminder”.",
+    "emi_down_unpaid": "Take the whole down payment on this receipt and choose how it was paid.",
+    "emi_remaining_over": "More than the remaining amount (agreed − approved)."
   },
   "common": {
     "saved": "Saved ✓",
@@ -1145,6 +1147,13 @@
         "payment": "Payment",
         "advance": "Advance",
         "refund": "Refund"
+      },
+      "advanceFor": "Advance for <a>{what}</a>",
+      "refundFrom": "Refund from <a>{what}</a>",
+      "ip": "IP {no}",
+      "part": {
+        "down": "EMI down payment",
+        "remaining": "Remaining (agreed − approved)"
       }
     },
     "mergeTitle": "Merge {name} ({uhid}) into another record",
@@ -1694,6 +1703,21 @@
       "paid": "Paid {amount}",
       "due": "Still to pay {amount}",
       "nothingDue": "Nothing to pay"
+    },
+    "payments": {
+      "title": "Payments",
+      "date": "Date",
+      "what": "What",
+      "mode": "Mode",
+      "receipt": "Receipt",
+      "amount": "Amount",
+      "cancelled": "Cancelled",
+      "ref": "Ref {ref}",
+      "printReceipt": "Print this receipt",
+      "part": {
+        "down": "EMI down payment",
+        "remaining": "Remaining (agreed − approved)"
+      }
     }
   },
   "sessionsDue": {
@@ -1881,7 +1905,7 @@
     "dueNow": "Still due {amount}",
     "emiExisting": "EMI {provider}: approved {approved}, still to come from finance {pending}",
     "emi": "Paying by EMI (loan from a finance company)",
-    "emiHint": "Enter what the finance company approved and the down payment. The rest of the agreed amount is paid by the patient.",
+    "emiHint": "Enter the finance company, the amount it approved and the down payment.",
     "emiTitle": "EMI",
     "emiProvider": "Finance company",
     "emiProviderHint": "For example Bajaj Finserv",
@@ -1890,8 +1914,6 @@
     "emiDownHint": "Paid by the patient now, out of the approved amount.",
     "emiFinance": "Finance company pays",
     "emiRemaining": "Remaining (agreed − approved)",
-    "emiPayingNow": "Paying now",
-    "emiExplain": "Finance company pays = approved − down payment. Remaining = agreed amount − approved amount; the patient pays it by UPI, card or cash, now (add it below) or later.",
     "emiFinancePaid": "The finance company has already paid its amount",
     "emiFinancePaidHint": "Leave it off if the money comes later: use “Finance received” on the receipt then.",
     "emiNeedsTreatment": "Choose the treatment this EMI is for.",
@@ -1903,7 +1925,22 @@
     "removeMode": "Remove this mode",
     "addMode": "Add another mode",
     "receive": "Save receipt — {amount}",
-    "receiptSaved": "Receipt of {amount} saved"
+    "receiptSaved": "Receipt of {amount} saved",
+    "emiAgreed": "Agreed amount",
+    "emiDownNow": "Down payment (patient pays now)",
+    "emiPatientToday": "Patient pays today",
+    "downTitle": "Down payment — {amount}",
+    "downHow": "Choose how the patient paid it. Split it if part was cash and part UPI.",
+    "splitDown": "Split into another mode",
+    "restNow": "Patient pays the remaining {amount} now",
+    "restNowUnknown": "Patient pays more now",
+    "restNowHint": "Leave it off if the patient pays the remaining later.",
+    "refundFrom": "From",
+    "refundFromHint": "The treatment this refund comes from, if any.",
+    "refundGeneral": "Not from a treatment",
+    "downMustMatch": "The modes must add up to the down payment",
+    "remainingTooMuch": "More than the remaining amount (agreed − approved)",
+    "emiNothingToday": "Nothing is paid today: enter the down payment, tick “pays the remaining now”, or tick that the finance company has paid."
   },
   "printReceipt": {
     "title": {
@@ -2030,13 +2067,15 @@
       "surgery": "Surgery bills",
       "pharmacy": "Pharmacy bills",
       "breakdown": "Breakdown bills (insurance)",
-      "discharge": "Discharge summaries"
+      "discharge": "Discharge summaries",
+      "payments": "Payments"
     },
     "sectionHint": {
       "surgery": "Surgery and procedure bills, and the IP final bill.",
       "pharmacy": "Medicines sold.",
       "breakdown": "The charges split up for the insurance company. They don’t change what the patient owes.",
-      "discharge": "Discharge summaries for OP visits and IP stays."
+      "discharge": "Discharge summaries for OP visits and IP stays.",
+      "payments": "Receipts, then every payment, advance and refund. Use “Receive payment” above to take money."
     },
     "newBreakdown": "New breakdown bill",
     "newDischarge": "New discharge summary",

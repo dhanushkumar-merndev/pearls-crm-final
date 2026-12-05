@@ -70,7 +70,7 @@ export function ReceiptsList({ patientId, treatmentId }: { patientId: string; tr
     );
   const done = () => {
     setDialog(null);
-    for (const key of ["patient_receipts", "patient_treatments", "patient_balance", "patient_dues", "patient_timeline"])
+    for (const key of ["patient_receipts", "patient_treatments", "patient_balance", "patient_dues", "patient_timeline", "treatment_payments"])
       void queryClient.invalidateQueries({ queryKey: [key] });
   };
   return (

@@ -162,11 +162,11 @@ export default async function PrintDischargePage({
                       </div>
                       <div>
                         <dt>{t("admissionDate")}</dt>
-                        <dd>{formatDate(new Date(p.admitted_at))}</dd>
+                        <dd>{formatDateTime(new Date(p.admitted_at))}</dd>
                       </div>
                       <div>
                         <dt>{t("dischargeDate")}</dt>
-                        <dd>{p.discharged_at ? formatDate(new Date(p.discharged_at)) : "—"}</dd>
+                        <dd>{p.discharged_at ? formatDateTime(new Date(p.discharged_at)) : "—"}</dd>
                       </div>
                       {(p.surgeons || d.body.vars.surgeons) && (
                         <div className="wide">

@@ -68,6 +68,8 @@
     <string name="error_emi_exists">This treatment already has an EMI plan. Cancel that receipt first to change it.</string>
     <string name="error_emi_over_agreed">The EMI approved amount is more than the agreed amount of the treatment.</string>
     <string name="error_emi_down_over_approved">The down payment can\'t be more than the approved amount.</string>
+    <string name="error_emi_down_unpaid">Take the whole down payment on this receipt and choose how it was paid.</string>
+    <string name="error_emi_remaining_over">More than the remaining amount (agreed − approved).</string>
     <string name="error_cancel_finance_first">Cancel the finance company\'s receipt first.</string>
     <string name="error_stock_already_used">That much has already been sold from this batch, so the quantity can\'t go that low.</string>
     <string name="error_unknown">Something went wrong. Please try again.</string>

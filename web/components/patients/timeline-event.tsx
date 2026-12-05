@@ -23,6 +23,14 @@ export interface PaymentRef {
   note: string | null;
   cancelled: boolean;
   bills: { bill_id: string; bill_no: string | null; amount_paise: number }[];
+  /** 05/12/2026: the treatment / IP stay it is for, its receipt and its EMI part. */
+  treatment_id?: string | null;
+  treatment?: string | null;
+  admission_id?: string | null;
+  ip_number?: string | null;
+  receipt_id?: string | null;
+  receipt_no?: string | null;
+  emi_part?: "down" | "remaining" | null;
 }
 
 const link = "text-link underline-offset-4 hover:underline";

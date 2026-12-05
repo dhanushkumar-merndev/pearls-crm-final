@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, Check, CirclePlus, FilePlus2, FileText, Loader2, Pencil, Play, Printer, Receipt, Save, Trash2, Undo2, UserX, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { toast } from "sonner";
 import { formatDate, formatINR, formatTime, istDateString } from "@pearl/shared";
@@ -27,6 +27,8 @@ import { viewUrls } from "@/lib/upload";
 import { newId, rpc } from "@/lib/rpc";
 import { editTreatmentSchema, removeSessionSchema, sessionDoneSchema, startTreatmentSchema } from "@/lib/schemas/clinical";
 import { useFeedback } from "@/lib/use-feedback";
+import { useMe } from "@/lib/use-me";
+import { TreatmentPayments } from "./treatment-payments";
 import { useZodForm } from "@/lib/use-zod-form";
 import type { StatusKind } from "@pearl/shared";
 
@@ -99,6 +101,12 @@ export function TreatmentsTab({ patient }: { patient: PatientHit }) {
     // Bills and payments made on other pages change it: always fresh when the tab opens.
     staleTime: 0,
   });
+  // A payment's "for <treatment>" link lands here with #treatment-<id>: bring that card into view.
+  const loaded = list.data !== undefined;
+  useEffect(() => {
+    if (!loaded || !window.location.hash.startsWith("#treatment-")) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "start" });
+  }, [loaded]);
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -132,6 +140,7 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
     | { kind: "pay" }
     | null
   >(null);
+  const me = useMe();
   const back = `/patients/${patient.id}?tab=care`;
   // "Bill" on a session: a procedure bill already linked to it (and its treatment, visit, doctor).
   const [billing, setBilling] = useState<string | null>(null);
@@ -191,7 +200,7 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
   });
   const open = tr.status === "active" || tr.status === "on_hold";
   return (
-    <Card className="flex flex-col gap-3">
+    <Card id={`treatment-${tr.id}`} className="flex scroll-mt-20 flex-col gap-3">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <CardTitle>{tr.name}</CardTitle>
@@ -254,6 +263,7 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
           {tr.bills!.map((b) => <BillChip key={b.id} bill={b} back={back} />)}
         </div>
       )}
+      {(me?.role === "receptionist" || me?.role === "admin") && <TreatmentPayments treatmentId={tr.id} />}
       <ol className="flex flex-col gap-1.5">
         {tr.sessions.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2">

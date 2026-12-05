@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(26);
+select plan(33);
 
 create function pg_temp.login(p_id uuid)
 returns void
@@ -49,7 +49,7 @@ select public.start_treatment('{"patient_id":"48484848-1111-4000-a000-0000000000
 ------------------------------------------------------------------------------
 create temp table r1 on commit drop as select public.receive_payment(jsonb_build_object(
   'patient_id', '48484848-1111-4000-a000-000000000001', 'treatment_id', '48484848-4444-4000-a000-000000000001',
-  'splits', jsonb_build_array(jsonb_build_object('mode_id', (select upi from k), 'amount_paise', 1000000, 'reference', 'UPI-123')),
+  'splits', jsonb_build_array(jsonb_build_object('mode_id', (select upi from k), 'amount_paise', 1000000, 'reference', 'UPI-123', 'part', 'down')),
   'emi', jsonb_build_object('provider', 'Bajaj Finserv', 'approved_paise', 6000000, 'down_paise', 1000000)),
   '48484848-5555-4000-a000-000000000001') as r;
 grant select on r1 to authenticated;
@@ -57,6 +57,13 @@ select is((select r ->> 'kind' from r1), 'emi', 'an EMI receipt');
 select matches((select r ->> 'receipt_no' from r1), '^RCPT/[0-9]{2}-[0-9]{2}/[0-9]+$', 'numbered RCPT/26-27/n');
 select is((select (r ->> 'total_paise')::bigint from r1), 1000000::bigint, 'the down payment is what came in');
 select is((select r -> 'lines' -> 0 ->> 'reference' from r1), 'UPI-123', 'with its mode and reference');
+select is((select r -> 'lines' -> 0 ->> 'part' from r1), 'down', 'the line says it is the down payment');
+select is((select public.treatment_payments('48484848-4444-4000-a000-000000000001') -> 0 ->> 'receipt_no' from r1),
+  (select r ->> 'receipt_no' from r1), 'the treatment lists the payment with its receipt');
+select pg_temp.login(null);
+select is((select e.ref ->> 'treatment' || ' / ' || (e.ref ->> 'emi_part') from private.patient_events('48484848-1111-4000-a000-000000000001') e
+           where e.kind = 'payment' limit 1), 'R48 Rhinoplasty / down', 'the payments list knows the treatment and the part');
+select pg_temp.login('48484848-0000-4000-a000-0000000000b1');
 select pg_temp.login(null);
 select is(pg_temp.money('48484848-4444-4000-a000-000000000001') -> 'emi' ->> 'finance_paise', '5000000',
   'the finance company pays approved − down = 50,000');
@@ -115,9 +122,27 @@ select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id
   'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 100)),
   'emi', jsonb_build_object('provider', 'X', 'approved_paise', 3000000, 'down_paise', 3500000)), gen_random_uuid()) $$,
   'P0001', 'emi_down_over_approved', 'the down payment can''t be more than the approved amount');
+-- 05/12: every EMI amount says down payment or remaining; the down payment comes in full.
+select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
+  'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 200000, 'part', 'down')),
+  'emi', jsonb_build_object('provider', 'X', 'approved_paise', 3000000, 'down_paise', 500000)), gen_random_uuid()) $$,
+  'P0001', 'emi_down_unpaid', 'the whole down payment must come in on the EMI receipt');
+select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
+  'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 500000)),
+  'emi', jsonb_build_object('provider', 'X', 'approved_paise', 3000000, 'down_paise', 500000)), gen_random_uuid()) $$,
+  'P0001', 'invalid_input', 'an EMI amount without its part is refused');
+select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
+  'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(
+    jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 500000, 'part', 'down'),
+    jsonb_build_object('mode_id', (select upi from k), 'amount_paise', 2000001, 'part', 'remaining')),
+  'emi', jsonb_build_object('provider', 'X', 'approved_paise', 3000000, 'down_paise', 500000)), gen_random_uuid()) $$,
+  'P0001', 'emi_remaining_over', 'remaining paid now can''t be more than agreed − approved');
+select throws_ok($$ select public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
+  'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 100, 'part', 'down'))), gen_random_uuid()) $$,
+  'P0001', 'invalid_input', 'no parts without EMI');
 -- Finance paid at once: one receipt with the down payment and the finance money.
 select is((public.receive_payment(jsonb_build_object('patient_id', '48484848-1111-4000-a000-000000000001',
-  'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 500000)),
+  'treatment_id', '48484848-4444-4000-a000-000000000002', 'splits', jsonb_build_array(jsonb_build_object('mode_id', (select cash from k), 'amount_paise', 500000, 'part', 'down')),
   'emi', jsonb_build_object('provider', 'HDFC', 'approved_paise', 3000000, 'down_paise', 500000, 'finance_paid', true)),
   '48484848-5555-4000-a000-000000000004')) ->> 'total_paise', '3000000', 'finance paid at once: one receipt of 30,000');
 select pg_temp.login(null);

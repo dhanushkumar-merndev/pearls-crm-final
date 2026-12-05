@@ -112,7 +112,8 @@ test("advance and refund: kept for later bills; a refund can't be more than the 
   await dialog.getByRole("button", { name: /^Save receipt/ }).click();
   await expect(page.getByText("Receipt of ₹2,000.00 saved").first()).toBeVisible();
   await expect(page.getByText("₹2,000.00").first()).toBeVisible();
-  // The receipt is listed, ready to print.
+  // The receipt is listed on the Payments tab, ready to print.
+  await page.getByRole("tab", { name: "Payments", exact: true }).click();
   await expect(page.getByTestId("receipts").getByRole("link", { name: /^Print receipt RCPT\// })).toBeVisible();
 
   await page.getByRole("button", { name: "Receive payment / refund" }).click();

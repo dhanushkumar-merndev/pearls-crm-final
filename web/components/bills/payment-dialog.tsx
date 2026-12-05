@@ -17,16 +17,23 @@ import { asAppError, newId, rpc } from "@/lib/rpc";
 import { receivePaymentSchema } from "@/lib/schemas/billing";
 import { useFeedback } from "@/lib/use-feedback";
 import { useZodForm } from "@/lib/use-zod-form";
+import { cn } from "@/lib/utils";
 
-type Row = { key: string; mode: LibraryItem | null; amount: number | null; reference: string };
-const blankRow = (amount: number | null = null): Row => ({ key: newId(), mode: null, amount, reference: "" });
+type Part = "down" | "remaining";
+type Row = { key: string; mode: LibraryItem | null; amount: number | null; reference: string; part?: Part };
+const blankRow = (amount: number | null = null, part?: Part): Row => ({ key: newId(), mode: null, amount, reference: "", ...(part ? { part } : {}) });
+const PART_ORDER: Record<Part, number> = { down: 0, remaining: 1 };
 
 /**
  * Receive payment (owner 04/12/2026): what the money is for (a treatment, this bill, or nothing in
  * particular), the day it came (a past day allowed), one or more modes (UPI + cash …), or EMI for a
  * treatment: finance company, approved amount, down payment → finance pays approved − down;
  * remaining = agreed − approved is paid by the patient now or later. Every save makes a receipt to
- * print. A refund of the advance stays a single mode.
+ * print. A refund of the advance stays a single mode, and can say which treatment it comes from.
+ *
+ * EMI "Paid by" (owner 05/12/2026): the down payment's row appears by itself as soon as it is typed —
+ * only its mode is chosen (it can be split over modes); the remaining gets rows only when the patient
+ * pays it now. Each row tells the server which part it pays.
  */
 export function PaymentDialog({
   patientId,
@@ -55,6 +62,7 @@ export function PaymentDialog({
   const [approved, setApproved] = useState<number | null>(null);
   const [down, setDown] = useState<number | null>(null);
   const [financePaid, setFinancePaid] = useState(false);
+  const [restNow, setRestNow] = useState(false);
   const [clientId] = useState(newId);
 
   // The patient's treatments (the Care tab's cache): which one this money is for, and its money.
@@ -62,7 +70,10 @@ export function PaymentDialog({
     queryKey: ["patient_treatments", patientId],
     queryFn: () => rpc<Treatment[]>("patient_treatments_list", { p_patient_id: patientId }),
   });
-  const choices = (treatments.data ?? []).filter((x) => x.status === "active" || x.status === "on_hold" || x.id === treatment);
+  // A payment goes to an open treatment; a refund may come from any treatment that wasn't cancelled.
+  const choices = (treatments.data ?? []).filter((x) =>
+    kind === "refund" ? x.status !== "cancelled" || x.id === treatment : x.status === "active" || x.status === "on_hold" || x.id === treatment,
+  );
   const tr = (treatments.data ?? []).find((x) => x.id === treatment) ?? null;
   const agreed = tr ? (tr.agreed_price_paise ?? (tr.pricing === "package" ? tr.package_price_paise : null)) : null;
   const canEmi = kind === "payment" && !bill && tr !== null && !tr.emi;
@@ -73,6 +84,35 @@ export function PaymentDialog({
   const paying = rows.reduce((s, r) => s + (r.amount ?? 0), 0);
   const finance = emi && approved !== null ? Math.max(approved - (down ?? 0), 0) : 0;
   const remaining = emi && approved !== null && agreed !== null ? Math.max(agreed - approved, 0) : null;
+  // EMI: the rows follow the plan — the down payment always (in full, now), the remaining when paid now.
+  const syncEmiRows = (nextDown: number | null, nextRestNow: boolean, rest: number | null) =>
+    setRows((rs) => {
+      let out = rs.filter((r) => r.part);
+      const downRows = out.filter((r) => r.part === "down");
+      if (!nextDown) out = out.filter((r) => r.part !== "down");
+      else if (downRows.length === 0) out = [blankRow(nextDown, "down"), ...out];
+      else if (downRows.length === 1) out = out.map((r) => (r.part === "down" ? { ...r, amount: nextDown } : r));
+      const restRows = out.filter((r) => r.part === "remaining");
+      if (!nextRestNow) out = out.filter((r) => r.part !== "remaining");
+      else if (restRows.length === 0) out = [...out, blankRow(rest || null, "remaining")];
+      else if (restRows.length === 1 && rest !== null) out = out.map((r) => (r.part === "remaining" ? { ...r, amount: rest || null } : r));
+      return [...out].sort((a, b) => PART_ORDER[a.part!] - PART_ORDER[b.part!]);
+    });
+  const remainingFor = (ap: number | null) => (ap !== null && agreed !== null ? Math.max(agreed - ap, 0) : null);
+  const leaveEmi = () => {
+    setEmi(false);
+    setRestNow(false);
+    setRows([blankRow()]);
+  };
+  const addRow = (part?: Part, amount: number | null = null) =>
+    setRows((rs) => {
+      if (rs.length >= 10) return rs;
+      if (!part) return [...rs, blankRow(amount)];
+      const last = rs.map((r) => r.part).lastIndexOf(part);
+      const at = last === -1 ? rs.length : last + 1;
+      return [...rs.slice(0, at), blankRow(amount, part), ...rs.slice(at)];
+    });
+  const downSum = rows.reduce((sum, r) => sum + (r.part === "down" ? (r.amount ?? 0) : 0), 0);
   const setRow = (key: string, patch: Partial<Row>, i: number) => {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
     checks.clear(`rows.${i}.mode`);
@@ -91,6 +131,7 @@ export function PaymentDialog({
             amount_paise: lines[0]!.amount,
             reference: lines[0]!.reference,
             note: d.note,
+            ...(d.treatment ? { treatment_id: d.treatment } : {}),
           },
           p_client_id: clientId,
         });
@@ -103,7 +144,7 @@ export function PaymentDialog({
           ...(bill ? { bill_id: bill.id } : {}),
           received_on: d.received_on,
           note: d.note,
-          splits: lines.map((x) => ({ mode_id: x.mode, amount_paise: x.amount, reference: x.reference })),
+          splits: lines.map((x) => ({ mode_id: x.mode, amount_paise: x.amount, reference: x.reference, ...(d.emi && x.part ? { part: x.part } : {}) })),
           ...(d.emi && !bill
             ? { emi: { provider: d.provider, approved_paise: d.approved, down_paise: d.down ?? 0, finance_paid: d.finance_paid } }
             : {}),
@@ -114,7 +155,7 @@ export function PaymentDialog({
     },
     onSuccess: (r) => {
       saved(kind === "refund" ? t("saved.refund", { amount: formatINR(r.total) }) : t("receiptSaved", { amount: formatINR(r.total) }));
-      for (const key of ["bill", "bills", "patient_balance", "patient_dues", "patient_timeline", "patient_treatments", "patient_receipts"])
+      for (const key of ["bill", "bills", "patient_balance", "patient_dues", "patient_timeline", "patient_treatments", "patient_receipts", "treatment_payments"])
         void queryClient.invalidateQueries({ queryKey: [key] });
       onDone(r.id);
     },
@@ -123,9 +164,36 @@ export function PaymentDialog({
       if (code === "over_allocated") return checks.setError(`rows.${rows.length - 1}.amount`, "errors.over_allocated");
       if (code === "emi_over_agreed") return checks.setError("approved", "payment.emiOverAgreed");
       if (code === "emi_down_over_approved") return checks.setError("down", "payment.downOverApproved");
+      if (code === "emi_down_unpaid") return checks.setError(`rows.${Math.max(rows.findIndex((r) => r.part === "down"), 0)}.amount`, "payment.downMustMatch");
+      if (code === "emi_remaining_over")
+        return checks.setError(`rows.${Math.max(rows.findIndex((r) => r.part === "remaining"), 0)}.amount`, "payment.remainingTooMuch");
       failed(e);
     },
   });
+
+  // One "Paid by" line: mode, amount, reference, remove.
+  const rowFields = (r: Row, i: number, removable: boolean) => (
+    <div key={r.key} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-start" data-part={r.part}>
+      <Field label={t("mode")} error={checks.error(`rows.${i}.mode`)}>
+        {(a) => <LibraryCombobox {...a} kind="payment_mode" value={r.mode} onChange={(m) => setRow(r.key, { mode: m }, i)} />}
+      </Field>
+      <Field label={t("amount")} error={checks.error(`rows.${i}.amount`)}>
+        {(a) => <MoneyInput {...a} value={r.amount} onChange={(v) => setRow(r.key, { amount: v }, i)} />}
+      </Field>
+      <Field label={t("reference")} hint={t("referenceHint")} error={checks.error(`rows.${i}.reference`)}>
+        {(a) => <Input {...a} maxLength={80} value={r.reference} onChange={(e) => setRow(r.key, { reference: e.target.value }, i)} />}
+      </Field>
+      <Button
+        variant="ghost"
+        className="sm:mt-7"
+        aria-label={t("removeMode")}
+        disabled={!removable}
+        onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+      >
+        <Trash2 aria-hidden />
+      </Button>
+    </div>
+  );
 
   return (
     <DialogContent
@@ -161,18 +229,22 @@ export function PaymentDialog({
           {!bill && (
             <Field label={t("kind")}>
               {(a) => (
-                <Select {...a} value={kind} onChange={(e) => (setKind(e.target.value as typeof kind), setEmi(false), checks.clearAll())}>
+                <Select {...a} value={kind} onChange={(e) => (setKind(e.target.value as typeof kind), leaveEmi(), checks.clearAll())}>
                   <option value="payment">{t("kinds.receive")}</option>
                   <option value="refund">{t("kinds.refund")}</option>
                 </Select>
               )}
             </Field>
           )}
-          {kind === "payment" && !bill && !forTreatment && (
-            <Field label={t("for")} hint={t("forHint")} error={checks.error("treatment")}>
+          {!bill && !forTreatment && (
+            <Field
+              label={kind === "refund" ? t("refundFrom") : t("for")}
+              hint={kind === "refund" ? t("refundFromHint") : t("forHint")}
+              error={checks.error("treatment")}
+            >
               {(a) => (
-                <Select {...a} value={treatment} onChange={(e) => (setTreatment(e.target.value), setEmi(false), checks.clear("treatment"))}>
-                  <option value="">{t("forGeneral")}</option>
+                <Select {...a} value={treatment} onChange={(e) => (setTreatment(e.target.value), leaveEmi(), checks.clear("treatment"))}>
+                  <option value="">{kind === "refund" ? t("refundGeneral") : t("forGeneral")}</option>
                   {choices.map((x) => (
                     <option key={x.id} value={x.id}>
                       {t("forTreatment", { name: x.name })}
@@ -212,8 +284,11 @@ export function PaymentDialog({
             hint={t("emiHint")}
             checked={emi}
             onChange={(e) => {
-              setEmi(e.target.checked);
               checks.clearAll();
+              if (!e.target.checked) return leaveEmi();
+              setEmi(true);
+              setRows([]);
+              syncEmiRows(down, restNow, remainingFor(approved));
             }}
           />
         )}
@@ -225,7 +300,17 @@ export function PaymentDialog({
                 {(a) => <Input {...a} maxLength={120} value={provider} onChange={(e) => (setProvider(e.target.value), checks.clear("provider"))} />}
               </Field>
               <Field label={t("emiApproved")} error={checks.error("approved")}>
-                {(a) => <MoneyInput {...a} value={approved} onChange={(v) => (setApproved(v), checks.clear("approved"))} />}
+                {(a) => (
+                  <MoneyInput
+                    {...a}
+                    value={approved}
+                    onChange={(v) => {
+                      setApproved(v);
+                      checks.clear("approved");
+                      syncEmiRows(down, restNow, remainingFor(v));
+                    }}
+                  />
+                )}
               </Field>
               <Field label={t("emiDown")} hint={t("emiDownHint")} error={checks.error("down")}>
                 {(a) => (
@@ -235,60 +320,80 @@ export function PaymentDialog({
                     onChange={(v) => {
                       setDown(v);
                       checks.clear("down");
-                      // The down payment is what the patient pays now: start the first mode with it.
-                      if (rows.length === 1 && !rows[0]!.amount) setRows([{ ...rows[0]!, amount: v }]);
+                      syncEmiRows(v, restNow, remaining);
                     }}
                   />
                 )}
               </Field>
             </div>
-            <dl className="grid gap-x-6 gap-y-1 text-[0.95rem] sm:grid-cols-3" data-testid="emi-sums">
-              <div className="flex justify-between gap-2">
-                <dt className="text-text-secondary">{t("emiFinance")}</dt>
-                <dd className="font-medium tabular-nums">{formatINR(finance)}</dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-text-secondary">{t("emiRemaining")}</dt>
-                <dd className="font-medium tabular-nums">{remaining === null ? "—" : formatINR(remaining)}</dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-text-secondary">{t("emiPayingNow")}</dt>
-                <dd className="font-medium tabular-nums">{formatINR(paying)}</dd>
-              </div>
+            <dl className="grid gap-x-8 gap-y-1.5 rounded-xl bg-surface-container-high p-3 text-[0.95rem] sm:grid-cols-2" data-testid="emi-sums">
+              {[
+                agreed !== null ? ([t("emiAgreed"), formatINR(agreed)] as const) : null,
+                [t("emiApproved"), approved === null ? "—" : formatINR(approved)] as const,
+                [t("emiDownNow"), formatINR(down ?? 0)] as const,
+                [t("emiFinance"), formatINR(finance)] as const,
+                [t("emiRemaining"), remaining === null ? "—" : formatINR(remaining)] as const,
+                [t("emiPatientToday"), formatINR(paying)] as const,
+              ]
+                .filter((x) => x !== null)
+                .map(([label, value], i, all) => (
+                  <div key={label} className={cn("flex justify-between gap-2", i === all.length - 1 && "font-semibold")}>
+                    <dt className={i === all.length - 1 ? undefined : "text-text-secondary"}>{label}</dt>
+                    <dd className="tabular-nums">{value}</dd>
+                  </div>
+                ))}
             </dl>
-            <p className="text-[0.9rem] text-text-secondary">{t("emiExplain")}</p>
             <Checkbox label={t("emiFinancePaid")} hint={t("emiFinancePaidHint")} checked={financePaid} onChange={(e) => setFinancePaid(e.target.checked)} />
           </fieldset>
         )}
 
-        <p className="font-medium">{kind === "refund" ? t("refundHow") : t("paidBy")}</p>
-        {rows.map((r, i) => (
-          <div key={r.key} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-start">
-            <Field label={t("mode")} error={checks.error(`rows.${i}.mode`)}>
-              {(a) => <LibraryCombobox {...a} kind="payment_mode" value={r.mode} onChange={(m) => setRow(r.key, { mode: m }, i)} />}
-            </Field>
-            <Field label={t("amount")} error={checks.error(`rows.${i}.amount`)}>
-              {(a) => <MoneyInput {...a} value={r.amount} onChange={(v) => setRow(r.key, { amount: v }, i)} />}
-            </Field>
-            <Field label={t("reference")} hint={t("referenceHint")} error={checks.error(`rows.${i}.reference`)}>
-              {(a) => <Input {...a} maxLength={80} value={r.reference} onChange={(e) => setRow(r.key, { reference: e.target.value }, i)} />}
-            </Field>
-            <Button
-              variant="ghost"
-              className="sm:mt-7"
-              aria-label={t("removeMode")}
-              disabled={rows.length === 1}
-              onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
-            >
-              <Trash2 aria-hidden />
-            </Button>
-          </div>
-        ))}
-        {kind === "payment" && rows.length < 10 && (
-          <Button variant="ghost" className="self-start" onClick={() => setRows((rs) => [...rs, blankRow()])}>
-            <CirclePlus aria-hidden />
-            {t("addMode")}
-          </Button>
+        {canEmi && emi ? (
+          <>
+            {(down ?? 0) > 0 && (
+              <div className="flex flex-col gap-2" data-testid="emi-down-rows">
+                <p className="font-medium">{t("downTitle", { amount: formatINR(down ?? 0) })}</p>
+                <p className="text-[0.9rem] text-text-secondary">{t("downHow")}</p>
+                {rows.map((r, i) => r.part === "down" && rowFields(r, i, rows.filter((x) => x.part === "down").length > 1))}
+                {rows.length < 10 && (
+                  <Button variant="ghost" className="self-start" onClick={() => addRow("down", Math.max((down ?? 0) - downSum, 0) || null)}>
+                    <CirclePlus aria-hidden />
+                    {t("splitDown")}
+                  </Button>
+                )}
+              </div>
+            )}
+            {(remaining === null || remaining > 0) && (
+              <div className="flex flex-col gap-2" data-testid="emi-rest-rows">
+                <Checkbox
+                  label={remaining === null ? t("restNowUnknown") : t("restNow", { amount: formatINR(remaining) })}
+                  hint={t("restNowHint")}
+                  checked={restNow}
+                  onChange={(e) => {
+                    setRestNow(e.target.checked);
+                    syncEmiRows(down, e.target.checked, remaining);
+                  }}
+                />
+                {rows.map((r, i) => r.part === "remaining" && rowFields(r, i, rows.filter((x) => x.part === "remaining").length > 1))}
+                {restNow && rows.length < 10 && (
+                  <Button variant="ghost" className="self-start" onClick={() => addRow("remaining")}>
+                    <CirclePlus aria-hidden />
+                    {t("addMode")}
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="font-medium">{kind === "refund" ? t("refundHow") : t("paidBy")}</p>
+            {rows.map((r, i) => rowFields(r, i, rows.length > 1))}
+            {kind === "payment" && rows.length < 10 && (
+              <Button variant="ghost" className="self-start" onClick={() => addRow()}>
+                <CirclePlus aria-hidden />
+                {t("addMode")}
+              </Button>
+            )}
+          </>
         )}
         <Field label={t("note")} error={checks.error("note")}>
           {(a) => <Input {...a} maxLength={300} value={note} onChange={(e) => (setNote(e.target.value), checks.clear("note"))} />}

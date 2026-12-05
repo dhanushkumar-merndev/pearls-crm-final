@@ -136,7 +136,8 @@ export const receivePaymentSchema = ({
       kind: z.enum(["payment", "refund"], { error: "choose" }),
       treatment: z.union([z.literal(""), z.uuid({ error: "choose" })]).default(""),
       received_on: dateNearToday(366, now),
-      rows: z.array(payRow).min(1).max(10, { error: "tooMany" }),
+      // EMI rows say which part they pay: the down payment or the remaining (agreed − approved).
+      rows: z.array(payRow.extend({ part: z.enum(["down", "remaining"]).optional() })).max(10, { error: "tooMany" }),
       note: optionalText(300),
       emi: z.boolean(),
       provider: optionalText(120),
@@ -159,9 +160,22 @@ export const receivePaymentSchema = ({
         else if (agreed !== null && agreed > 0 && d.approved > agreed)
           ctx.addIssue({ code: "custom", path: ["approved"], message: "payment.emiOverAgreed" });
         if ((d.down ?? 0) > (d.approved ?? 0)) ctx.addIssue({ code: "custom", path: ["down"], message: "payment.downOverApproved" });
+        // The down payment comes in full now (one or more modes); the remaining paid now is at most agreed − approved.
+        const sum = (part: "down" | "remaining") => d.rows.reduce((s, r) => s + (r.part === part ? (r.amount ?? 0) : 0), 0);
+        const firstOf = (part: "down" | "remaining") => Math.max(d.rows.findIndex((r) => r.part === part), 0);
+        if ((d.down ?? 0) > 0 && sum("down") !== d.down && d.rows.some((r) => r.part === "down"))
+          ctx.addIssue({ code: "custom", path: ["rows", firstOf("down"), "amount"], message: "payment.downMustMatch" });
+        const rest = agreed !== null && d.approved ? Math.max(agreed - d.approved, 0) : null;
+        if (rest !== null && sum("remaining") > rest)
+          ctx.addIssue({ code: "custom", path: ["rows", firstOf("remaining"), "amount"], message: "payment.remainingTooMuch" });
       }
       const total = paid + (emi && d.finance_paid ? (d.approved ?? 0) - (d.down ?? 0) : 0);
-      if (total <= 0) ctx.addIssue({ code: "custom", path: ["rows", 0, "amount"], message: "required" });
+      if (total <= 0)
+        ctx.addIssue(
+          emi && d.rows.length === 0
+            ? { code: "custom", path: ["down"], message: "payment.emiNothingToday" }
+            : { code: "custom", path: ["rows", 0, "amount"], message: "required" },
+        );
       if (d.kind === "payment" && outstanding !== null && total > outstanding)
         ctx.addIssue({ code: "custom", path: ["rows", Math.max(d.rows.length - 1, 0), "amount"], message: "payment.tooMuch" });
       if (d.kind === "refund" && d.rows.filter((r) => r.amount).length > 1)

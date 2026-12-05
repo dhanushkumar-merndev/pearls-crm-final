@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { formatDateTime, formatINR } from "@pearl/shared";
 import { PaidBills, type PaymentRef, type TimelineItem } from "@/components/patients/timeline-event";
@@ -53,15 +54,22 @@ export function PaymentHistory({ patientId }: { patientId: string }) {
             <TR key={p.payment_id} className={cn(p.cancelled && "text-text-secondary")}>
               <TD className="whitespace-nowrap">{formatDateTime(new Date(at))}</TD>
               <TD>
-                <span className={cn(p.cancelled && "line-through")}>{t(`kind.${p.kind}`)}</span>
+                <span className={cn(p.cancelled && "line-through")}>{p.emi_part ? t(`part.${p.emi_part}`) : t(`kind.${p.kind}`)}</span>
                 {p.cancelled && <StatusBadge kind="critical" label={line("cancelled")} className="ml-2" />}
+                {p.receipt_id && (
+                  <a className="block text-[0.9rem] text-link underline-offset-4 hover:underline" href={`/print/receipt/${p.receipt_id}`} target="_blank" rel="noopener">
+                    {p.receipt_no}
+                  </a>
+                )}
                 {p.note && <span className="block text-[0.9rem] text-text-secondary">{p.note}</span>}
               </TD>
               <TD>
                 {p.mode ?? "—"}
                 {p.reference && <span className="block text-[0.9rem] text-text-secondary">{line("ref", { ref: p.reference })}</span>}
               </TD>
-              <TD>{p.bills.length > 0 ? <PaidBills bills={p.bills} /> : p.kind === "advance" ? t("keptAsAdvance") : "—"}</TD>
+              <TD>
+                <PaidTowards p={p} patientId={patientId} />
+              </TD>
               <TD className={cn("text-right tabular-nums", p.cancelled && "line-through")}>
                 {p.kind === "refund" ? `−${formatINR(p.amount_paise)}` : formatINR(p.amount_paise)}
               </TD>
@@ -72,4 +80,31 @@ export function PaymentHistory({ patientId }: { patientId: string }) {
       <LoadMore hasMore={list.hasNextPage} loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
     </Card>
   );
+}
+
+/** What a payment went to: its bills, else the treatment / IP stay it is for, else kept as advance. */
+function PaidTowards({ p, patientId }: { p: PaymentRef; patientId: string }) {
+  const t = useTranslations("patientFile.payments");
+  if (p.bills.length > 0) return <PaidBills bills={p.bills} />;
+  const link = "text-link underline-offset-4 hover:underline";
+  const prefix = p.kind === "refund" ? "refundFrom" : "advanceFor";
+  if (p.treatment_id && p.treatment)
+    return t.rich(prefix, {
+      what: p.treatment,
+      a: (chunks) => (
+        <Link className={link} href={`/patients/${patientId}?tab=care#treatment-${p.treatment_id}`}>
+          {chunks}
+        </Link>
+      ),
+    });
+  if (p.admission_id && p.ip_number)
+    return t.rich(prefix, {
+      what: t("ip", { no: p.ip_number }),
+      a: (chunks) => (
+        <Link className={link} href={`/admissions/${p.admission_id}`}>
+          {chunks}
+        </Link>
+      ),
+    });
+  return p.kind === "advance" ? t("keptAsAdvance") : "—";
 }
