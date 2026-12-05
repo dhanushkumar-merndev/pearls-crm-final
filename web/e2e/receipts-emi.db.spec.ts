@@ -173,7 +173,7 @@ test("EMI down payment split over modes + remaining now on one receipt; payments
   await expect(page.getByTestId("treatment-payments").getByRole("row").filter({ hasText: "Refund" })).toContainText("−₹500.00");
 });
 
-// Owner 05/12/2026 (Mrs Syeda Shaziya's file): the same treatment started four times, and the
+// Owner 05/12/2026 (a patient's file): the same treatment started four times, and the
 // finance company's mode picked in "Paid by" (counted twice). Both are now stopped.
 test("starting an open treatment again needs a tick; the finance company's mode isn't offered in Paid by", async ({ page }) => {
   await newPatient(page, `E2E Dup ${Date.now()}`);

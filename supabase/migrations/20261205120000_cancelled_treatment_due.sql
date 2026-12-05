@@ -1,5 +1,5 @@
 -- A cancelled treatment no longer shows its agreed price as "due" (owner 05/12/2026: duplicate
--- treatments cancelled on Mrs Syeda Shaziya's file still said ₹2,70,000 due). It owes only what its
+-- treatments cancelled on a patient's file still said ₹2,70,000 due). It owes only what its
 -- finalized bills still owe.
 
 create or replace function private.treatment_money(t public.patient_treatments)

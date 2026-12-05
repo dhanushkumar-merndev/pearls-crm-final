@@ -1,5 +1,5 @@
--- "EMI – finance company" is not a way the patient pays (owner 05/12/2026, Mrs Syeda Shaziya's receipt
--- RCPT/26-27/3 counted the finance money twice: once as a "Paid by" row in that mode, once by "the
+-- "EMI – finance company" is not a way the patient pays (owner 05/12/2026: a patient's receipt
+-- counted the finance money twice: once as a "Paid by" row in that mode, once by "the
 -- finance company has already paid"). The finance company's money comes only through that tick or
 -- "Finance received" (emi_finance_received). So:
 --   * the payment-mode picker (library_search) no longer lists it;
