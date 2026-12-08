@@ -119,6 +119,23 @@ async function messaging() {
   return { m: msg.getMessaging(app), msg };
 }
 
+/** Brave (owner's browser, 05/12/2026) blocks Google's push service until a setting is switched on. */
+export function isBrave(): boolean {
+  return typeof navigator !== "undefined" && "brave" in navigator;
+}
+
+/**
+ * Why turning on failed, for the right help text:
+ * - push_service: the browser's push service refused (Brave with "Google services for push messaging"
+ *   off, or a browser without push)
+ * - network: anything else (offline, Firebase or our server unreachable)
+ */
+export class PushTurnOnError extends Error {
+  constructor(readonly reason: "push_service" | "network") {
+    super(reason);
+  }
+}
+
 /** Asks the browser, then registers this browser for the signed-in person. Returns the new state. */
 export async function turnOnPush(): Promise<PushState> {
   if (!FIREBASE_WEB || !browserSupports()) return currentPushState();
@@ -127,10 +144,17 @@ export async function turnOnPush(): Promise<PushState> {
   const registration = await navigator.serviceWorker.register(PUSH_SW_PATH, { scope: "/" });
   await navigator.serviceWorker.ready;
   const { m, msg } = await messaging();
-  const token = await msg.getToken(m, {
-    serviceWorkerRegistration: registration,
-    ...(FIREBASE_WEB.vapidKey ? { vapidKey: FIREBASE_WEB.vapidKey } : {}),
-  });
+  let token: string;
+  try {
+    token = await msg.getToken(m, {
+      serviceWorkerRegistration: registration,
+      ...(FIREBASE_WEB.vapidKey ? { vapidKey: FIREBASE_WEB.vapidKey } : {}),
+    });
+  } catch (e) {
+    // "Registration failed - push service error" (AbortError) is the browser's push service saying no.
+    const text = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+    throw new PushTurnOnError(/AbortError|push service|token-subscribe-failed/i.test(text) ? "push_service" : "network");
+  }
   if (!token) throw new Error("push_no_token");
   const { error } = await getSupabaseBrowser().rpc("register_device", {
     p_token: token,

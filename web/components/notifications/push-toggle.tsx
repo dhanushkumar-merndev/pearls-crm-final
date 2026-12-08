@@ -7,7 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { currentPushState, type PushState, turnOffPush, turnOnPush } from "@/lib/push/web-push";
+import { currentPushState, isBrave, PushTurnOnError, type PushState, turnOffPush, turnOnPush } from "@/lib/push/web-push";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { useFeedback } from "@/lib/use-feedback";
 
@@ -42,7 +42,9 @@ export function PushCard() {
     } catch (e) {
       // The server's answers (e.g. "too many tries") are plain objects with a code; a browser or Firebase
       // problem is an Error.
-      if (e instanceof Error) toast.error(t("turnOnFailed"));
+      if (e instanceof PushTurnOnError && e.reason === "push_service")
+        toast.error(isBrave() ? t("braveHelp") : t("pushServiceFailed"), { duration: 20_000 });
+      else if (e instanceof Error) toast.error(t("turnOnFailed"));
       else failed(e);
       setState(currentPushState());
     } finally {
@@ -86,7 +88,7 @@ export function PushCard() {
         {state === "ask" && (
           <Button disabled={busy} onClick={() => void act(turnOnPush)}>
             <BellRing aria-hidden />
-            {busy ? t("turningOn") : t("turnOn")}
+            {busy ? t("turningOnSlow") : t("turnOn")}
           </Button>
         )}
         {state === "on" && (

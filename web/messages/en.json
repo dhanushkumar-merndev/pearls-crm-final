@@ -4618,7 +4618,10 @@
     "turnOnFailed": "Couldn't turn on pop-ups. Check the internet and try again.",
     "blockedHelp": "Click the lock icon left of the web address → Notifications → Allow, then reload this page.",
     "unsupportedHelp": "Use Chrome, Edge or Firefox on a computer. A private window can't show pop-ups.",
-    "bellItem": "Turn on pop-ups on this computer"
+    "bellItem": "Turn on pop-ups on this computer",
+    "turningOnSlow": "Turning on… (up to a minute the first time)",
+    "braveHelp": "Brave is blocking pop-ups. Type brave://settings/privacy in the address bar, switch on “Use Google services for push messaging”, restart Brave (brave://restart), then press Turn on pop-ups again.",
+    "pushServiceFailed": "This browser's push service refused. Try Chrome, Edge or Firefox, or check the browser's notification settings."
   },
   "printQuotation": {
     "title": "Quotation",
