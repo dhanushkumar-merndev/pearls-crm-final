@@ -58,6 +58,7 @@ test("EMI: approved 60,000, down 10,000 → finance 50,000, remaining 40,000; re
   await expect(page.getByTestId("treatment-emi")).toContainText("remaining ₹40,000.00");
   await expect(page.getByTestId("treatment-emi")).toContainText("₹50,000.00 still to come from finance");
   // The treatment card lists its money with the receipt.
+  await page.getByRole("button", { name: "Show payments" }).click();
   await expect(page.getByTestId("treatment-payments").getByRole("row").filter({ hasText: "EMI down payment" })).toContainText("₹10,000.00");
 
   // The remaining 40,000: cash + card.
@@ -95,7 +96,8 @@ test("EMI: approved 60,000, down 10,000 → finance 50,000, remaining 40,000; re
 
   // All receipts of the treatment on one page: 10,000 + 40,000 + 50,000 received, nothing due.
   await page.getByRole("tab", { name: "Care" }).click();
-  const all = await page.getByRole("link", { name: "All receipts" }).getAttribute("href");
+  await page.getByTestId("treatment-card").getByRole("button", { name: "More", exact: true }).click();
+  const all = await page.getByRole("menuitem", { name: "All receipts" }).getAttribute("href");
   await page.goto(all!);
   await expect(page.getByTestId("all-receipts").locator("tbody tr")).toHaveCount(3);
   await expect(page.getByText("₹1,00,000.00").first()).toBeVisible();
@@ -146,6 +148,7 @@ test("EMI down payment split over modes + remaining now on one receipt; payments
   await expect(page.getByText("Receipt of ₹10,000.00 saved").first()).toBeVisible();
 
   // The treatment card lists the three amounts with one receipt.
+  await page.getByRole("button", { name: "Show payments" }).click();
   const card = page.getByTestId("treatment-payments");
   await expect(card.getByRole("row").filter({ hasText: "EMI down payment" })).toHaveCount(2);
   await expect(card.getByRole("row").filter({ hasText: "Remaining (agreed − approved)" })).toContainText("₹8,000.00");
@@ -170,6 +173,7 @@ test("EMI down payment split over modes + remaining now on one receipt; payments
   // The link opens the Care tab at the treatment.
   await history.getByRole("link", { name: "E2E Laser" }).first().click();
   await expect(page).toHaveURL(/tab=care#treatment-/);
+  await page.getByRole("button", { name: "Show payments" }).click();
   await expect(page.getByTestId("treatment-payments").getByRole("row").filter({ hasText: "Refund" })).toContainText("−₹500.00");
 });
 

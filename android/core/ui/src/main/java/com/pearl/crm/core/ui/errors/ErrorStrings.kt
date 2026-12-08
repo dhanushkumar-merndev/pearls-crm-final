@@ -75,6 +75,7 @@ internal val ERROR_STRINGS: Map<String, Int> = mapOf(
     "emi_down_unpaid" to R.string.error_emi_down_unpaid,
     "emi_remaining_over" to R.string.error_emi_remaining_over,
     "emi_finance_mode" to R.string.error_emi_finance_mode,
+    "treatment_fully_billed" to R.string.error_treatment_fully_billed,
     "cancel_finance_first" to R.string.error_cancel_finance_first,
     "stock_already_used" to R.string.error_stock_already_used,
     "unknown" to R.string.error_unknown,

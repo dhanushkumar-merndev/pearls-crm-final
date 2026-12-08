@@ -122,7 +122,7 @@ test("OP discharge summary from the Care tab: a walk-in visit gets one, and the 
     page.getByText(/Added to the queue — number \d+|Added to the current slot ✓/),
   ).toBeVisible();
 
-  await page.goto(`${patientUrl}?tab=care`);
+  await page.goto(`${patientUrl}?tab=care&care=visits`);
   const write = page.getByRole("button", { name: /^Write a discharge summary for the visit on / });
   await expect(write).toBeVisible();
   await write.click();
@@ -131,7 +131,7 @@ test("OP discharge summary from the Care tab: a walk-in visit gets one, and the 
   await expect(page.getByTestId("summary-op")).toBeVisible();
 
   // Back on the Care tab the same row now opens the summary, and comes back to Care.
-  await page.goto(`${patientUrl}?tab=care`);
+  await page.goto(`${patientUrl}?tab=care&care=visits`);
   await page.getByRole("link", { name: /^Open the discharge summary for the visit on / }).click();
   await expect(page).toHaveURL(/\/discharge\/[0-9a-f-]{36}\?back=/);
   await page.getByRole("link", { name: /^Back/ }).first().click();

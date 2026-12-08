@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, Check, CirclePlus, FilePlus2, FileText, Loader2, Pencil, Play, Printer, Receipt, Save, Trash2, Undo2, UserX, Wallet } from "lucide-react";
+import { CalendarPlus, Check, ChevronDown, ChevronUp, CirclePlus, FilePlus2, FileText, Loader2, Pencil, Play, Printer, Receipt, Save, Trash2, Undo2, UserX, Wallet } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
@@ -17,6 +17,8 @@ import type { PatientHit } from "@/components/patients/patient-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { Checkbox, Field, Select, Textarea } from "@/components/ui/form";
 import { DatePicker } from "@/components/ui/date-picker";
 import { FieldError, Input } from "@/components/ui/input";
@@ -30,6 +32,7 @@ import { useFeedback } from "@/lib/use-feedback";
 import { useMe } from "@/lib/use-me";
 import { TreatmentPayments } from "./treatment-payments";
 import { useZodForm } from "@/lib/use-zod-form";
+import { cn } from "@/lib/utils";
 import type { StatusKind } from "@pearl/shared";
 
 type SessionStatus = "planned" | "booked" | "done" | "missed" | "skipped";
@@ -86,6 +89,8 @@ export interface Treatment {
   emi_pending_paise?: number;
   /** Bills for the treatment as a whole (package bill, final bill). */
   bills?: BillChipData[];
+  /** What "Make bill" would put on a new Surgery bill, or the draft it would open (05/12/2026). */
+  to_bill?: { draft_bill_id: string | null; rate_paise: number; qty: number };
 }
 
 const SESSION_KIND: Record<SessionStatus, StatusKind> = { planned: "warning", booked: "good", done: "good", missed: "critical", skipped: "serious" };
@@ -199,49 +204,95 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
     onError: failed,
   });
   const open = tr.status === "active" || tr.status === "on_hold";
+  // "Make bill" (owner 05/12/2026): one Surgery bill already filled with the treatment; a draft one
+  // already open is opened instead; "Fully billed" when nothing is left.
+  const billTreatment = useMutation({
+    mutationFn: () => rpc<{ id: string }>("bill_treatment", { p_treatment_id: tr.id, p_client_id: newId() }),
+    onSuccess: (b) => router.push(`/bills/${b.id}?back=${encodeURIComponent(back)}`),
+    onError: (e) => (refresh(), failed(e)),
+  });
+  const toBill = tr.to_bill;
+  const fullyBilled = !!toBill && !toBill.draft_bill_id && (toBill.rate_paise <= 0 || toBill.qty <= 0);
+  const [allSessions, setAllSessions] = useState(false);
+  const [showPayments, setShowPayments] = useState(false);
+  // Long plans show the last done session and the next three; "Show all" lists every session.
+  const lastDone = [...tr.sessions].reverse().find((s) => s.status === "done");
+  const upcoming = tr.sessions.filter((s) => s.status !== "done" && s.status !== "skipped").slice(0, 3);
+  const shown =
+    allSessions || tr.sessions.length <= 4 ? tr.sessions : tr.sessions.filter((s) => s === lastDone || upcoming.includes(s));
+  const agreed = tr.agreed_price_paise ?? (tr.pricing === "package" ? tr.package_price_paise : null);
+  const today = istDateString(new Date());
+  const notDone = (s: Session) => s.status === "planned" || s.status === "missed" || s.status === "booked";
+  // Booked, or planned for today or earlier: "Done" is the main action; a later one is booked first.
+  const dueNow = (s: Session) => s.status === "booked" || s.planned_date <= today;
+  const markDone = (s: Session) =>
+    // Planned for an earlier day (and not booked): ask which day it was done.
+    s.status !== "booked" && s.planned_date < istDateString(new Date())
+      ? setDialog({ kind: "done", session: s })
+      : setStatus.mutate({ session: s, status: "done" });
   return (
-    <Card id={`treatment-${tr.id}`} className="flex scroll-mt-20 flex-col gap-3">
-      <div className="flex flex-wrap items-start gap-3">
+    <Card id={`treatment-${tr.id}`} className="flex scroll-mt-20 flex-col gap-3" data-testid="treatment-card">
+      <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
-          <CardTitle>{tr.name}</CardTitle>
-          <p className="text-text-secondary">
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>{tr.name}</CardTitle>
+            <StatusBadge kind={TREATMENT_KIND[tr.status]} label={t(`status.${tr.status}`)} />
+          </div>
+          <p className="text-[0.95rem] text-text-secondary">
             {[
               t("progress", { done: tr.done_count, total: tr.sessions.filter((s) => s.status !== "skipped").length }),
               tr.doctor,
               t(tr.pricing === "package" ? "packagePrice" : "perSession", { price: formatINR(tr.package_price_paise) }),
-              tr.agreed_price_paise !== null ? t("agreed", { price: formatINR(tr.agreed_price_paise) }) : null,
               l(`treatmentCategory.${tr.category}`),
             ]
               .filter(Boolean)
               .join(" · ")}
           </p>
         </div>
-        <StatusBadge kind={TREATMENT_KIND[tr.status]} label={t(`status.${tr.status}`)} />
+        {tr.status !== "cancelled" && (
+          <Button disabled={billTreatment.isPending || fullyBilled} onClick={() => billTreatment.mutate()} title={t("makeBillHint")}>
+            {billTreatment.isPending ? <Loader2 aria-hidden className="animate-spin" /> : <Receipt aria-hidden />}
+            {toBill?.draft_bill_id ? t("openBill") : fullyBilled ? t("fullyBilled") : t("makeBill")}
+          </Button>
+        )}
         {tr.status !== "cancelled" && (
           <Button variant="secondary" onClick={() => setDialog({ kind: "pay" })}>
             <Wallet aria-hidden />
             {t("receivePayment")}
           </Button>
         )}
-        <Button asChild variant="ghost">
-          <a href={`/print/treatment-receipts/${tr.id}`} target="_blank" rel="noopener" title={r("printAllHint")}>
-            <Printer aria-hidden />
-            {r("printAll")}
-          </a>
-        </Button>
-        <Button variant="secondary" onClick={() => setDialog({ kind: "edit" })}>
-          <Pencil aria-hidden />
-          {t("edit")}
-        </Button>
+        <MoreMenu>
+          <DropdownMenuItem onSelect={() => setDialog({ kind: "edit" })}>
+            <Pencil aria-hidden />
+            {t("edit")}
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <a href={`/print/treatment-receipts/${tr.id}`} target="_blank" rel="noopener">
+              <Printer aria-hidden />
+              {r("printAll")}
+            </a>
+          </DropdownMenuItem>
+          {open && (
+            <DropdownMenuItem disabled={addSession.isPending} onSelect={() => addSession.mutate()}>
+              <CirclePlus aria-hidden />
+              {t("addSession")}
+            </DropdownMenuItem>
+          )}
+        </MoreMenu>
       </div>
-      {tr.billed_paise !== undefined && (tr.billed_paise > 0 || (tr.paid_paise ?? 0) > 0 || tr.agreed_price_paise !== null) && (
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-[0.95rem]" data-testid="treatment-money">
-          <span>{t("money.billed", { amount: formatINR(tr.billed_paise ?? 0) })}</span>
-          <span>{t("money.paid", { amount: formatINR(tr.paid_paise ?? 0) })}</span>
-          <span className={tr.due_paise ? "font-semibold text-bad-text" : "text-good-text"}>
-            {tr.due_paise ? t("money.due", { amount: formatINR(tr.due_paise) }) : t("money.nothingDue")}
-          </span>
-        </p>
+      {tr.billed_paise !== undefined && (
+        <dl className="grid grid-cols-3 gap-2" data-testid="treatment-money">
+          {[
+            [agreed !== null ? t("money.agreedLabel") : t("money.billedLabel"), formatINR(agreed ?? tr.billed_paise ?? 0), undefined],
+            [t("money.paidLabel"), formatINR(tr.paid_paise ?? 0), undefined],
+            [t("money.dueLabel"), formatINR(tr.due_paise ?? 0), (tr.due_paise ?? 0) > 0 ? "text-status-warning" : "text-good-text"],
+          ].map(([label, value, tone]) => (
+            <div key={label} className="rounded-xl border border-border px-3 py-2">
+              <dt className="text-[0.85rem] text-text-secondary">{label}</dt>
+              <dd className={cn("font-semibold tabular-nums", tone)}>{value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       {tr.emi && (
         <p className="text-[0.95rem]" data-testid="treatment-emi">
@@ -263,10 +314,18 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
           {tr.bills!.map((b) => <BillChip key={b.id} bill={b} back={back} />)}
         </div>
       )}
-      {(me?.role === "receptionist" || me?.role === "admin") && <TreatmentPayments treatmentId={tr.id} />}
+      {(me?.role === "receptionist" || me?.role === "admin") && (
+        <div className="flex flex-col gap-2">
+          <Button variant="ghost" className="self-start" aria-expanded={showPayments} onClick={() => setShowPayments((v) => !v)}>
+            {showPayments ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+            {showPayments ? t("hidePayments") : t("showPayments")}
+          </Button>
+          {showPayments && <TreatmentPayments treatmentId={tr.id} />}
+        </div>
+      )}
       <ol className="flex flex-col gap-1.5">
-        {tr.sessions.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2">
+        {shown.map((s) => (
+          <li key={s.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2" data-testid="session-row">
             <span className="w-24 font-medium">{t("sessionN", { n: s.seq })}</span>
             <span className="min-w-36 flex-1 text-text-secondary">
               {s.status === "done" && s.actual_date
@@ -283,64 +342,76 @@ function TreatmentCard({ treatment: tr, patient }: { treatment: Treatment; patie
             ))}
             {(s.bills ?? []).map((b) => <BillChip key={b.id} bill={b} back={back} />)}
             <StatusBadge kind={SESSION_KIND[s.status]} label={t(`session.${s.status}`)} />
-            {(s.status === "done" || s.status === "booked") && (
-              <Button variant="ghost" onClick={() => setScanFor(s)} aria-label={t("addPrescriptionFor", { n: s.seq })}>
-                <FilePlus2 aria-hidden />
-                {t("prescription")}
-              </Button>
-            )}
-            {(s.status === "done" || s.status === "booked") && (
-              <Button variant="ghost" disabled={makeBill.isPending} onClick={() => makeBill.mutate(s)} aria-label={t("billFor", { n: s.seq })}>
-                {billing === s.id ? <Loader2 aria-hidden className="animate-spin" /> : <Receipt aria-hidden />}
-                {t("bill")}
-              </Button>
-            )}
-            {open && (s.status === "planned" || s.status === "missed") && (
+            {/* One main action per session (Done when it is due, Book when it is later); the rest under More. */}
+            {open && notDone(s) && !dueNow(s) && (
               <Button variant="ghost" onClick={() => setDialog({ kind: "book", session: s })}>
                 <CalendarPlus aria-hidden />
                 {t("book")}
               </Button>
             )}
-            {open && (s.status === "planned" || s.status === "missed" || s.status === "booked") && (
-              <Button
-                variant="ghost"
-                disabled={setStatus.isPending}
-                onClick={() =>
-                  // Planned for an earlier day (and not booked): ask which day it was done.
-                  s.status !== "booked" && s.planned_date < istDateString(new Date())
-                    ? setDialog({ kind: "done", session: s })
-                    : setStatus.mutate({ session: s, status: "done" })
-                }
-              >
+            {open && notDone(s) && dueNow(s) && (
+              <Button variant="ghost" disabled={setStatus.isPending} onClick={() => markDone(s)}>
                 <Check aria-hidden />
                 {t("markDone")}
               </Button>
             )}
-            {open && s.status === "planned" && (
-              <Button variant="ghost" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ session: s, status: "missed" })}>
-                <UserX aria-hidden />
-                {t("markMissed")}
+            {s.status === "done" && (
+              <Button variant="ghost" onClick={() => setScanFor(s)} aria-label={t("addPrescriptionFor", { n: s.seq })}>
+                <FilePlus2 aria-hidden />
+                {t("prescription")}
               </Button>
             )}
-            {open && s.status === "missed" && (
-              <Button variant="ghost" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ session: s, status: "planned" })}>
-                <Undo2 aria-hidden />
-                {t("backToPlanned")}
-              </Button>
-            )}
-            {open && (s.status === "planned" || s.status === "missed") && (
-              <Button variant="ghost" onClick={() => setDialog({ kind: "remove", session: s })}>
-                <Trash2 aria-hidden />
-                {t("remove")}
-              </Button>
-            )}
+            <MoreMenu iconOnly label={t("sessionMore", { n: s.seq })}>
+              {open && notDone(s) && !dueNow(s) && (
+                <DropdownMenuItem disabled={setStatus.isPending} onSelect={() => markDone(s)}>
+                  <Check aria-hidden />
+                  {t("markDone")}
+                </DropdownMenuItem>
+              )}
+              {open && notDone(s) && dueNow(s) && s.status !== "booked" && (
+                <DropdownMenuItem onSelect={() => setDialog({ kind: "book", session: s })}>
+                  <CalendarPlus aria-hidden />
+                  {t("book")}
+                </DropdownMenuItem>
+              )}
+              {s.status === "booked" && (
+                <DropdownMenuItem onSelect={() => setScanFor(s)}>
+                  <FilePlus2 aria-hidden />
+                  {t("prescription")}
+                </DropdownMenuItem>
+              )}
+              {(s.status === "done" || s.status === "booked") && (
+                <DropdownMenuItem disabled={makeBill.isPending} onSelect={() => makeBill.mutate(s)}>
+                  {billing === s.id ? <Loader2 aria-hidden className="animate-spin" /> : <Receipt aria-hidden />}
+                  {t("billThisSession")}
+                </DropdownMenuItem>
+              )}
+              {open && s.status === "planned" && (
+                <DropdownMenuItem disabled={setStatus.isPending} onSelect={() => setStatus.mutate({ session: s, status: "missed" })}>
+                  <UserX aria-hidden />
+                  {t("markMissed")}
+                </DropdownMenuItem>
+              )}
+              {open && s.status === "missed" && (
+                <DropdownMenuItem disabled={setStatus.isPending} onSelect={() => setStatus.mutate({ session: s, status: "planned" })}>
+                  <Undo2 aria-hidden />
+                  {t("backToPlanned")}
+                </DropdownMenuItem>
+              )}
+              {open && (s.status === "planned" || s.status === "missed") && (
+                <DropdownMenuItem onSelect={() => setDialog({ kind: "remove", session: s })}>
+                  <Trash2 aria-hidden />
+                  {t("remove")}
+                </DropdownMenuItem>
+              )}
+            </MoreMenu>
           </li>
         ))}
       </ol>
-      {open && (
-        <Button variant="ghost" className="self-start" disabled={addSession.isPending} onClick={() => addSession.mutate()}>
-          <CirclePlus aria-hidden />
-          {t("addSession")}
+      {shown.length < tr.sessions.length && (
+        <Button variant="ghost" className="self-start" onClick={() => setAllSessions(true)}>
+          <ChevronDown aria-hidden />
+          {t("showAllSessions", { n: tr.sessions.length })}
         </Button>
       )}
       <Dialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)}>

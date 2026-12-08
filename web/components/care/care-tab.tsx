@@ -5,7 +5,7 @@ import { ClipboardList, FileText, Loader2, Receipt } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState } from "react";
 import { formatDate, formatTime } from "@pearl/shared";
 import { AppointmentActions, type ApptCard } from "@/components/appointments/appointment-actions";
 import { ApptStatusBadge } from "@/components/appointments/status";
@@ -16,44 +16,48 @@ import type { PatientHit } from "@/components/patients/patient-picker";
 import { TreatmentsTab } from "@/components/treatments/treatments-tab";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LoadMore } from "@/components/ui/load-more";
 import { RowSkeletons } from "@/components/ui/skeletons";
 import { EmptyRow, Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { newId, rpc } from "@/lib/rpc";
 import { viewUrls } from "@/lib/upload";
 import { useFeedback } from "@/lib/use-feedback";
+import { useUrlParam } from "@/lib/use-url-param";
+
+export const CARE_SECTIONS = ["treatments", "stays", "visits"] as const;
+type CareSection = (typeof CARE_SECTIONS)[number];
 
 /**
- * Patient file → Care (owner, 02/11/2026: one place instead of Appointments / Treatments / IP stays):
- * each treatment or surgery with its sessions, their prescriptions and bills, and its money; the IP stays;
- * every visit and booking with its prescriptions and bills.
+ * Patient file → Care (owner, 02/11/2026: one place instead of Appointments / Treatments / IP stays;
+ * 05/12/2026: tabs like Bills): treatments and surgeries with their sessions, bills and money; IP stays;
+ * every visit and booking. The chosen tab stays in the address (`?care=`).
  */
 export function CareTab({ patient }: { patient: PatientHit }) {
   const t = useTranslations("care");
+  const isSection = useCallback((v: string): v is CareSection => (CARE_SECTIONS as readonly string[]).includes(v), []);
+  const [section, setSection] = useUrlParam<CareSection>("care", "treatments", isSection);
   return (
-    <div className="flex flex-col gap-8">
-      <Section title={t("treatments")} hint={t("treatmentsHint")}>
+    <Tabs value={section} onValueChange={(v) => isSection(v) && setSection(v)} className="flex flex-col gap-3">
+      <TabsList aria-label={t("sectionsLabel")}>
+        {CARE_SECTIONS.map((s) => (
+          <TabsTrigger key={s} value={s}>
+            {t(`sections.${s}`)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <TabsContent value="treatments" className="flex flex-col gap-3">
+        <p className="text-[0.95rem] text-text-secondary">{t("treatmentsHint")}</p>
         <TreatmentsTab patient={patient} />
-      </Section>
-      <Section title={t("stays")}>
+      </TabsContent>
+      <TabsContent value="stays" className="flex flex-col gap-3">
         <PatientAdmissionsTab patient={patient} />
-      </Section>
-      <Section title={t("visits")} hint={t("visitsHint")}>
+      </TabsContent>
+      <TabsContent value="visits" className="flex flex-col gap-3">
+        <p className="text-[0.95rem] text-text-secondary">{t("visitsHint")}</p>
         <PatientVisits patientId={patient.id} />
-      </Section>
-    </div>
-  );
-}
-
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3" aria-label={title}>
-      <div>
-        <h2 className="text-lg font-semibold">{title}</h2>
-        {hint && <p className="max-w-prose text-[0.9rem] text-text-secondary">{hint}</p>}
-      </div>
-      {children}
-    </section>
+      </TabsContent>
+    </Tabs>
   );
 }
 
@@ -76,7 +80,7 @@ function PatientVisits({ patientId }: { patientId: string }) {
   const tr = useTranslations("treatments");
   const router = useRouter();
   const { failed } = useFeedback();
-  const back = `/patients/${patientId}?tab=care`;
+  const back = `/patients/${patientId}?tab=care&care=visits`;
   const list = useInfiniteQuery({
     queryKey: ["patient_appointments", patientId],
     initialPageParam: null as string | null,

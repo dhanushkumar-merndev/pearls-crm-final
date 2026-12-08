@@ -240,7 +240,8 @@
     "no_reminder_template": "No approved reminder message is set up. Admin → WhatsApp → Templates: give one the purpose “Booking reminder”.",
     "emi_down_unpaid": "Take the whole down payment on this receipt and choose how it was paid.",
     "emi_remaining_over": "More than the remaining amount (agreed − approved).",
-    "emi_finance_mode": "“EMI – finance company” isn't a way the patient pays. The finance company's money is added by “The finance company has already paid” or “Finance received”."
+    "emi_finance_mode": "“EMI – finance company” isn't a way the patient pays. The finance company's money is added by “The finance company has already paid” or “Finance received”.",
+    "treatment_fully_billed": "This treatment is fully billed. Open its bill from the bills shown on the card."
   },
   "common": {
     "saved": "Saved ✓",
@@ -1703,7 +1704,11 @@
       "billed": "Billed {amount}",
       "paid": "Paid {amount}",
       "due": "Still to pay {amount}",
-      "nothingDue": "Nothing to pay"
+      "nothingDue": "Nothing to pay",
+      "agreedLabel": "Agreed",
+      "billedLabel": "Billed",
+      "paidLabel": "Paid",
+      "dueLabel": "Due"
     },
     "payments": {
       "title": "Payments",
@@ -1722,7 +1727,16 @@
     },
     "duplicate": "This patient already has “{name}” ({status}, started {date}). Starting it again makes a second copy with its own amount due.",
     "duplicateOk": "Yes, start a second one",
-    "duplicateTick": "Tick the box to start a second one, or close this and use the one already started."
+    "duplicateTick": "Tick the box to start a second one, or close this and use the one already started.",
+    "makeBill": "Make bill",
+    "makeBillHint": "A Surgery bill already filled with this treatment: name, price, doctor and GST. Check it and Finalize.",
+    "openBill": "Open bill",
+    "fullyBilled": "Fully billed",
+    "showPayments": "Show payments",
+    "hidePayments": "Hide payments",
+    "sessionMore": "More for session {n}",
+    "billThisSession": "Bill this session only",
+    "showAllSessions": "Show all {n} sessions"
   },
   "sessionsDue": {
     "title": "Sessions to book",
@@ -4245,7 +4259,7 @@
   },
   "care": {
     "treatments": "Treatments and surgeries",
-    "treatmentsHint": "Each treatment with its sessions. Every session shows its prescription and bill, and the treatment shows what is billed, paid and still due.",
+    "treatmentsHint": "Each treatment with its sessions and money. “Make bill” makes its Surgery bill already filled in.",
     "stays": "IP stays",
     "visits": "Visits and bookings",
     "visitsHint": "Every booking, newest first, with what it was for, its prescriptions and its bills.",
@@ -4256,7 +4270,13 @@
     "billVisit": "Make a bill for the visit on {date}",
     "summary": "Discharge summary",
     "openSummary": "Open the discharge summary for the visit on {date}",
-    "newSummary": "Write a discharge summary for the visit on {date}"
+    "newSummary": "Write a discharge summary for the visit on {date}",
+    "sectionsLabel": "Care sections",
+    "sections": {
+      "treatments": "Treatments & surgeries",
+      "stays": "IP stays",
+      "visits": "Visits & bookings"
+    }
   },
   "billFor": {
     "session": "{treatment} · Session {n}",

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { open, STATE, uniquePhone } from "./helpers";
+import { STATE, open, sessionAction, uniquePhone } from "./helpers";
 
 // Phase 4: a 6-session package from start to done. Needs a backend (E2E_DB=1).
 test.skip(!process.env.E2E_DB, "needs the Supabase backend (E2E_DB=1)");
@@ -25,7 +25,7 @@ test("6-session laser package: start, do every session, completed", async ({ pag
   await expect(page.getByText("0 of 6 done")).toBeVisible();
 
   for (let n = 1; n <= 6; n++) {
-    await page.getByRole("listitem").filter({ hasText: `Session ${n}` }).getByRole("button", { name: "Done", exact: true }).click();
+    await sessionAction(page, page, n, "Done");
     await expect(page.getByText(`${n} of 6 done`)).toBeVisible();
   }
   await expect(page.getByText("Completed", { exact: true })).toBeVisible();

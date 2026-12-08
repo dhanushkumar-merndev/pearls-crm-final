@@ -271,3 +271,16 @@ export async function pickDateTime(
   await expect(picker).toBeHidden();
   await expect(field).toHaveAttribute("data-value", value);
 }
+
+/**
+ * A treatment session row (Care, 05/12/2026): its main action is a button; the others are under
+ * "More for session n". Clicks the named action wherever it is.
+ */
+export async function sessionAction(page: Page, scope: Page | Locator, n: number, action: string) {
+  const row = scope.getByTestId("session-row").filter({ hasText: new RegExp(`Session ${n}(?!\\d)`) });
+  await expect(row).toBeVisible();
+  const button = row.getByRole("button", { name: action, exact: true });
+  if (await button.isVisible()) return button.click();
+  await row.getByRole("button", { name: `More for session ${n}` }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
