@@ -5,6 +5,7 @@ import { getSupabaseServer } from "@/lib/supabase/server";
 export interface Clinic {
   name: string;
   legal_name: string | null;
+  branch_name: string | null;
   gstin: string | null;
   address_lines: string[];
   city: string | null;
@@ -50,6 +51,7 @@ export function Letterhead({ clinic, ids = false }: { clinic: Clinic | null; ids
           {logo && <img src={logo} alt="" />}
           <div>
             <h1>{clinic?.name ?? ""}</h1>
+            {clinic?.branch_name && <div className="lh-branch">{clinic.branch_name}</div>}
             {clinic?.legal_name && clinic.legal_name !== clinic.name && <div className="lh-legal">{clinic.legal_name}</div>}
             {(clinic?.address_lines.length ?? 0) > 0 && <div>{clinic!.address_lines.join(", ")}</div>}
             {(place || clinic?.pincode) && <div>{[place, clinic?.pincode].filter(Boolean).join(" - ")}</div>}
@@ -62,7 +64,7 @@ export function Letterhead({ clinic, ids = false }: { clinic: Clinic | null; ids
             </div>
           )}
           {clinic?.email && <div>{clinic.email}</div>}
-          {clinic?.website && <div>{clinic.website}</div>}
+          {clinic?.website && <div>{clinic.website.replace(/^https?:\/\//, "")}</div>}
         </div>
       </div>
       {legal.length > 0 && <div className="lh-ids">{legal.join("   ·   ")}</div>}

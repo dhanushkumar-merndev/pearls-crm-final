@@ -81,6 +81,10 @@ html:has(.print-root) body {
 .print-root .lh-legal {
   font-style: italic;
 }
+.print-root .lh-branch {
+  font-weight: 600;
+  color: #000;
+}
 .print-root .lh-contact {
   text-align: right;
   font-size: 9pt;

@@ -623,6 +623,8 @@
     "name": "Clinic name",
     "nameHint": "Shown on the login page and at the top of bills.",
     "legalName": "Legal name",
+    "branchName": "Branch",
+    "branchNameHint": "Printed under the clinic name on every bill and paper, e.g. Pearl Koramangala (PK).",
     "gstin": "GSTIN",
     "llpin": "LLPIN",
     "signatory": "Signature label",

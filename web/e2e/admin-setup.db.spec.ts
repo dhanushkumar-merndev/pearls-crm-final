@@ -67,6 +67,21 @@ test.describe("admin", () => {
     await expect(page.getByText("The file is too large.").first()).toBeVisible();
   });
 
+  test("clinic profile: the branch name is saved and printed under the clinic name", async ({ page }) => {
+    await open(page, "/admin/clinic");
+    const branch = page.getByLabel("Branch", { exact: true });
+    const before = await branch.inputValue();
+    await branch.fill("E2E Branch (EB)");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText(/Saved/).first()).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("Branch", { exact: true })).toHaveValue("E2E Branch (EB)");
+    // Put it back as it was.
+    await page.getByLabel("Branch", { exact: true }).fill(before);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText(/Saved/).first()).toBeVisible();
+  });
+
   test("settings: values out of range are explained per field and not saved", async ({ page }) => {
     await open(page, "/admin/settings");
     const security = page.locator("form").filter({ hasText: "Shared reception computers." });

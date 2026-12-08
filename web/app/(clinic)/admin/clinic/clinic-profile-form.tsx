@@ -20,6 +20,7 @@ import { useZodForm } from "@/lib/use-zod-form";
 export interface ClinicProfile {
   name: string;
   legal_name: string | null;
+  branch_name: string | null;
   gstin: string | null;
   llpin: string | null;
   address_lines: string[];
@@ -47,6 +48,7 @@ export function ClinicProfileForm({ initial }: { initial: ClinicProfile | null }
   const [form, setForm] = useState({
     name: initial?.name ?? "",
     legal_name: initial?.legal_name ?? "",
+    branch_name: initial?.branch_name ?? "",
     gstin: initial?.gstin ?? "",
     llpin: initial?.llpin ?? "",
     address: (initial?.address_lines ?? []).join("\n"),
@@ -149,6 +151,7 @@ export function ClinicProfileForm({ initial }: { initial: ClinicProfile | null }
         <CardTitle className="sm:col-span-2">{t("identity")}</CardTitle>
         {text("name", t("name"), { hint: t("nameHint") })}
         {text("legal_name", t("legalName"))}
+        {text("branch_name", t("branchName"), { hint: t("branchNameHint"), max: 120 })}
         {text("gstin", t("gstin"), { max: 15 })}
         {text("llpin", t("llpin"), { max: 20 })}
         {text("signatory_label", t("signatory"), { hint: t("signatoryHint"), max: 60 })}

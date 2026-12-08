@@ -30,7 +30,7 @@ values ('53535353-3333-4000-a000-000000000001', '53535353-1111-4000-a000-0000000
         current_date + 1, now() + interval '1 day', now() + interval '1 day 15 minutes', '53535353-0000-4000-a000-0000000000c1', 'android');
 select is(pg_temp.n('b1', 'appointment_booked') + pg_temp.n('b2', 'appointment_booked'), 2, 'a booking by sales tells every receptionist');
 select is(pg_temp.n('c1', 'appointment_booked'), 0, 'not the salesperson who booked it');
-select matches((select body from public.notifications where type = 'appointment_booked' limit 1),
+select matches((select body from public.notifications where dedupe_key like 'appt_booked:53535353-3333-4000-a000-000000000001%' limit 1),
   'Dr A53 · .* · from the phone app · by A53 Sales · waiting for confirmation', 'who, when, where from and by whom');
 insert into public.appointments (id, patient_id, doctor_id, appt_date, slot_start, slot_end, booked_by)
 values ('53535353-3333-4000-a000-000000000002', '53535353-1111-4000-a000-000000000001', '53535353-2222-4000-a000-000000000001',
@@ -56,8 +56,9 @@ select is(pg_temp.n('b1', 'patient_arrived'), 0, 'not reception (they did it)');
 update public.appointments set status = 'arrived' where id = '53535353-3333-4000-a000-000000000001';
 select is(pg_temp.n('a1', 'patient_arrived'), 1, 'no second alert for the same check-in');
 insert into public.appointments (patient_id, doctor_id, appt_date, status, is_walk_in, queue_no, arrived_at, booked_by)
-values ('53535353-1111-4000-a000-000000000001', '53535353-2222-4000-a000-000000000001', current_date, 'arrived', true, 7, now(),
-        '53535353-0000-4000-a000-0000000000b1');
+select '53535353-1111-4000-a000-000000000001', '53535353-2222-4000-a000-000000000001', current_date, 'arrived', true,
+       coalesce(max(queue_no), 0) + 1, now(), '53535353-0000-4000-a000-0000000000b1'
+from public.appointments where appt_date = current_date;
 select is(pg_temp.n('a1', 'patient_arrived'), 2, 'a walk-in counts as arrived');
 
 ------------------------------------------------------------------------------

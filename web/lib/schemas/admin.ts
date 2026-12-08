@@ -28,6 +28,7 @@ export const clinicProfileSchema = z
   .object({
     name: requiredText(200),
     legal_name: optionalText(200),
+    branch_name: optionalText(120),
     gstin: optionalCode(GSTIN_PATTERN, "gstin", true),
     llpin: optionalText(20),
     address: lineList(6, 200),
