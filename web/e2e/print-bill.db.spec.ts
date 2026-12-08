@@ -9,6 +9,7 @@ test.use({ storageState: STATE.reception, colorScheme: "dark" });
 interface ClinicRow {
   name: string;
   gstin: string | null;
+  branch_name: string | null;
   phones: string[];
   logo_path: string | null;
   terms: Record<string, string[]>;
@@ -41,7 +42,7 @@ test("bill cum receipt: letterhead and terms from the clinic profile, empty colu
   await expect(page.getByText(/^Bill .+ finalized$/)).toBeVisible();
   const href = await page.getByRole("link", { name: "Print", exact: true }).getAttribute("href");
 
-  const [clinic] = await selectAs<ClinicRow>(page, "clinic_settings?branch_code=eq.main&select=name,gstin,phones,logo_path,terms");
+  const [clinic] = await selectAs<ClinicRow>(page, "clinic_settings?branch_code=eq.main&select=name,gstin,branch_name,phones,logo_path,terms");
   expect(clinic, "clinic_settings has a main branch").toBeTruthy();
 
   await page.goto(href!);
@@ -49,6 +50,9 @@ test("bill cum receipt: letterhead and terms from the clinic profile, empty colu
   await expect(page.locator(".letterhead h1")).toHaveText(clinic!.name);
   if (clinic!.gstin) await expect(page.locator(".lh-ids")).toContainText(clinic!.gstin);
   if (clinic!.phones.length) await expect(page.locator(".lh-phones")).toContainText(clinic!.phones[0]!);
+  // the branch (Admin → Clinic profile → Branch) prints under the name, also on a finalized bill
+  if (clinic!.branch_name) await expect(page.locator(".lh-branch")).toHaveText(clinic!.branch_name);
+  else await expect(page.locator(".lh-branch")).toHaveCount(0);
   // W-PRN-02 title, patient, Original on the first print
   await expect(page.locator(".doc-title")).toHaveText("Bill cum receipt");
   await expect(page.locator(".patient-name")).toHaveText(name);

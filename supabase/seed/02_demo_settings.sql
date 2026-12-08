@@ -4,7 +4,7 @@
 
 insert into public.clinic_settings (
   branch_code, name, legal_name, gstin, llpin, address_lines, city, state, state_code,
-  pincode, phones, email, website, signatory_label, terms
+  pincode, phones, email, website, signatory_label, terms, branch_name
 ) values (
   'main', 'Demo Aesthetic Clinic', 'Demo Aesthetics LLP', '29ABCDE1234F1Z5', 'AAA-0000',
   array['1st Floor, Demo Building', '100 Feet Road'], 'Bengaluru', 'Karnataka', '29', '560001',
@@ -14,7 +14,8 @@ insert into public.clinic_settings (
     'pharmacy_invoice', jsonb_build_array('Demo term 1.'),
     'final_bill', jsonb_build_array('Demo term 1.'),
     'quotation', jsonb_build_array('Demo quotation term 1.', 'Demo quotation term 2.')
-  )
+  ),
+  'Demo Branch (DB)'
 )
 on conflict do nothing;
 
