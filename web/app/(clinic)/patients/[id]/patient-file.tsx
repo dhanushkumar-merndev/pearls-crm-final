@@ -1,8 +1,8 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, CalendarPlus, GitMerge, Link2, MessageCircle, Pencil, Phone, Printer, Save, Unlink, Users } from "lucide-react";
-import { BookDialog } from "@/components/appointments/book-dialog";
+import { CalendarCheck, CalendarPlus, DoorOpen, GitMerge, Link2, MessageCircle, Pencil, Phone, Printer, Save, Unlink, Users } from "lucide-react";
+import { BookDialog, WalkInDialog } from "@/components/appointments/book-dialog";
 import { FollowupDialog } from "@/components/followups/followup-dialog";
 import { CareTab } from "@/components/care/care-tab";
 import { PatientBillsTab } from "@/components/bills/patient-bills-tab";
@@ -74,7 +74,7 @@ export function PatientFile({ initial }: { initial: PatientHeader }) {
     queryFn: () => rpc<PatientHeader>("patient_header", { p_patient_id: initial.id }),
   });
   const p = header.data;
-  const [dialog, setDialog] = useState<"edit" | "merge" | "book" | "followup" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "merge" | "book" | "walkin" | "followup" | null>(null);
   const hit = { id: p.id, title: p.full_name, uhid: p.uhid, subtitle: p.uhid };
   // Patient messages are reception's (and the admin's) — Postgres checks the same.
   const canWhatsApp = me?.role === "receptionist" || me?.role === "admin";
@@ -120,6 +120,13 @@ export function PatientFile({ initial }: { initial: PatientHeader }) {
               <CalendarPlus aria-hidden />
               {t("book")}
             </Button>
+            {/* Here now, no booking (e.g. a consultation only): straight into today's queue. */}
+            {canWhatsApp && (
+              <Button variant="secondary" onClick={() => setDialog("walkin")}>
+                <DoorOpen aria-hidden />
+                {t("walkInNow")}
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setDialog("followup")}>
               <CalendarCheck aria-hidden />
               {t("addFollowup")}
@@ -185,6 +192,7 @@ export function PatientFile({ initial }: { initial: PatientHeader }) {
         {dialog === "edit" && <EditDialog p={p} onDone={() => (setDialog(null), void header.refetch())} />}
         {dialog === "merge" && <MergeDialog p={p} />}
         {dialog === "book" && <BookDialog patient={hit} onDone={() => setDialog(null)} />}
+        {dialog === "walkin" && <WalkInDialog patient={hit} onDone={() => setDialog(null)} />}
         {dialog === "followup" && <FollowupDialog patient={hit} onDone={() => setDialog(null)} />}
       </Dialog>
     </Page>

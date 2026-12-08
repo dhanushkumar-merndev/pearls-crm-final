@@ -239,11 +239,18 @@ export function BookDialog({
 }
 
 /** Walk-in: into the doctor's current slot if there is room, otherwise the queue. */
-export function WalkInDialog({ onDone }: { onDone: () => void }) {
+export function WalkInDialog({
+  onDone,
+  patient: initialPatient = null,
+}: {
+  onDone: () => void;
+  /** From the patient's page: already chosen (owner 08/12/2026: a walk-in for a consultation only). */
+  patient?: PatientHit | null;
+}) {
   const t = useTranslations("appt");
   const queryClient = useQueryClient();
   const { saved, failed } = useFeedback();
-  const [patient, setPatient] = useState<PatientHit | null>(null);
+  const [patient, setPatient] = useState<PatientHit | null>(initialPatient);
   const [doctor, setDoctor] = useState<LibraryItem | null>(null);
   const [notes, setNotes] = useState("");
   const [clientId] = useState(newId);
@@ -260,6 +267,7 @@ export function WalkInDialog({ onDone }: { onDone: () => void }) {
       saved(r.queued ? t("queued", { n: r.queue_no ?? 0 }) : t("walkInSlot"));
       void queryClient.invalidateQueries({ queryKey: ["today_board"] });
       void queryClient.invalidateQueries({ queryKey: ["slot_board"] });
+      void queryClient.invalidateQueries({ queryKey: ["patient_appointments"] });
       onDone();
     },
     onError: failed,
@@ -286,12 +294,14 @@ export function WalkInDialog({ onDone }: { onDone: () => void }) {
           <Field label={t("patient")} error={checks.error("patient")} className="min-w-64 flex-1">
             {(a) => <PatientPicker {...a} value={patient} onChange={(p) => (setPatient(p), checks.clear("patient"))} />}
           </Field>
-          <Button asChild variant="ghost" className="mt-7">
-            <Link href="/patients/new" target="_blank">
-              <UserPlus aria-hidden />
-              {t("newPatient")}
-            </Link>
-          </Button>
+          {!initialPatient && (
+            <Button asChild variant="ghost" className="mt-7">
+              <Link href="/patients/new" target="_blank">
+                <UserPlus aria-hidden />
+                {t("newPatient")}
+              </Link>
+            </Button>
+          )}
         </div>
         <Field label={t("doctorOptional")} error={checks.error("doctor")}>
           {(a) => <LibraryCombobox {...a} kind="doctor" value={doctor} onChange={setDoctor} />}

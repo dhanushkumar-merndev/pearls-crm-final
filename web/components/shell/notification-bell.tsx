@@ -1,10 +1,10 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, BellRing, ListChecks } from "lucide-react";
+import { Bell, BellRing, ListChecks, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,12 +22,18 @@ import {
   NotificationText,
 } from "@/components/notifications/notification-text";
 import { usePushState } from "@/components/notifications/push-toggle";
+import { ding, dingMuted, setDingMuted, unlockDingOnFirstGesture } from "@/lib/push/ding";
+import { useMe } from "@/lib/use-me";
 
 /** Bell with unread count (the newest 10; "See all notifications" opens the full list). Realtime pushes new ones; no polling. */
 export function NotificationBell({ staffId }: { staffId: string }) {
   const t = useTranslations("notifications");
   const tp = useTranslations("pushNotify");
   const [push] = usePushState();
+  // The desk hears new alerts (owner 05/12/2026): reception and admins, mutable per browser.
+  const role = useMe()?.role;
+  const rings = role === "receptionist" || role === "admin";
+  const [muted, setMuted] = useState(() => typeof window !== "undefined" && dingMuted());
   const queryClient = useQueryClient();
   const queryKey = ["notifications", staffId];
 
@@ -68,13 +74,24 @@ export function NotificationBell({ staffId }: { staffId: string }) {
           table: "notifications",
           filter: `recipient_id=eq.${staffId}`,
         },
-        () => void queryClient.invalidateQueries({ queryKey: ["notifications", staffId] }),
+        (payload) => {
+          if (rings) ding(String((payload.new as { id?: string }).id ?? Date.now()));
+          void queryClient.invalidateQueries({ queryKey: ["notifications", staffId] });
+        },
       )
       .subscribe();
+    const unlock = rings ? unlockDingOnFirstGesture() : undefined;
     return () => {
+      unlock?.();
       void supabase.removeChannel(channel);
     };
-  }, [staffId, queryClient]);
+  }, [staffId, queryClient, rings]);
+
+  function toggleSound() {
+    setDingMuted(!muted);
+    setMuted(!muted);
+    if (muted) ding("test", true);
+  }
 
   const unread = unreadCount ?? data?.filter((n) => !n.read_at).length ?? 0;
 
@@ -143,6 +160,12 @@ export function NotificationBell({ staffId }: { staffId: string }) {
             {t("seeAll")}
           </Link>
         </DropdownMenuItem>
+        {rings && (
+          <DropdownMenuItem onSelect={(e) => { e.preventDefault(); toggleSound(); }}>
+            {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+            {muted ? t("soundOff") : t("soundOn")}
+          </DropdownMenuItem>
+        )}
         {push === "ask" && (
           <DropdownMenuItem asChild>
             <Link href="/notifications">

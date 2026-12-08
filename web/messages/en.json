@@ -83,7 +83,9 @@
     "none": "No notifications yet.",
     "noUnread": "No unread notifications. All caught up ✓",
     "unreadMark": "(unread)",
-    "loadFailed": "Couldn't load notifications. Check the internet and try again."
+    "loadFailed": "Couldn't load notifications. Check the internet and try again.",
+    "soundOn": "Sound for new alerts: on (click to mute)",
+    "soundOff": "Sound for new alerts: off (click to turn on)"
   },
   "login": {
     "title": "Welcome back",
@@ -1164,6 +1166,7 @@
     "mergeButton": "Merge",
     "mergedDone": "Merged ✓",
     "book": "Book appointment",
+    "walkInNow": "Walk-in now",
     "addFollowup": "Add follow-up",
     "apptWhen": "When",
     "apptDoctor": "Doctor",
@@ -4067,6 +4070,22 @@
         "title": "Booking auto-cancelled (not confirmed)",
         "who": "Admins, reception and the lead's salesperson"
       },
+      "appointment_booked": {
+        "title": "New booking (not made at the desk)",
+        "who": "Reception"
+      },
+      "booking_to_confirm": {
+        "title": "Booking to confirm by phone",
+        "who": "Reception"
+      },
+      "patient_arrived": {
+        "title": "Patient checked in",
+        "who": "Admins and the salesperson who booked"
+      },
+      "followup_due": {
+        "title": "Follow-up due now",
+        "who": "The person it is assigned to"
+      },
       "bdm_alert": {
         "title": "BDM alerts (no signal, late start, long break)",
         "who": "Admins"
@@ -4621,7 +4640,12 @@
     "bellItem": "Turn on pop-ups on this computer",
     "turningOnSlow": "Turning on… (up to a minute the first time)",
     "braveHelp": "Brave is blocking pop-ups. Type brave://settings/privacy in the address bar, switch on “Use Google services for push messaging”, restart Brave (brave://restart), then press Turn on pop-ups again.",
-    "pushServiceFailed": "This browser's push service refused. Try Chrome, Edge or Firefox, or check the browser's notification settings."
+    "pushServiceFailed": "This browser's push service refused. Try Chrome, Edge or Firefox, or check the browser's notification settings.",
+    "barLabel": "Pop-ups on this computer",
+    "barAsk": "Turn on pop-ups so you don't miss a new booking, a patient checking in or a follow-up, even when this tab is in the background.",
+    "barBraveTip": "In Brave, first switch on “Use Google services for push messaging” in brave://settings/privacy.",
+    "barBlocked": "Pop-ups are blocked in this browser.",
+    "later": "Later"
   },
   "printQuotation": {
     "title": "Quotation",

@@ -4,6 +4,7 @@ import { Menu, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { PushBar } from "@/components/notifications/push-bar";
 import { UploadQueueRunner } from "@/components/scan/upload-queue-runner";
 import { Button } from "@/components/ui/button";
 import type { Me } from "@/lib/session";
@@ -120,6 +121,7 @@ export function AppShell({ me, idleMinutes, children }: { me: Me; idleMinutes: n
           <NotificationBell staffId={me.id} />
         </header>
         <main id="main" tabIndex={-1} className="w-full min-w-0 flex-1 px-4 pt-3 pb-8 outline-none md:px-6 xl:px-8">
+          <PushBar />
           {children}
         </main>
       </div>

@@ -11,13 +11,31 @@ import { currentPushState, isBrave, PushTurnOnError, type PushState, turnOffPush
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { useFeedback } from "@/lib/use-feedback";
 
-const noSubscribe = () => () => {};
+// Every switch on the page (the bar on top, the bell, the card) shows the same state: an action
+// anywhere tells the others.
+const CHANGED = "pearl:push-changed";
+let override: PushState | null = null;
+function subscribe(onChange: () => void) {
+  window.addEventListener(CHANGED, onChange);
+  return () => window.removeEventListener(CHANGED, onChange);
+}
+const readState = () => override ?? currentPushState();
+function setShared(s: PushState) {
+  override = s;
+  window.dispatchEvent(new Event(CHANGED));
+}
 
 /** This browser's pop-up state (null while the page is drawn on the server); the setter overrides it after an action. */
 export function usePushState(): [PushState | null, (s: PushState) => void] {
-  const fromBrowser = useSyncExternalStore(noSubscribe, currentPushState, () => null);
-  const [changed, setChanged] = useState<PushState | null>(null);
-  return [changed ?? fromBrowser, setChanged];
+  return [useSyncExternalStore(subscribe, readState, () => null), setShared];
+}
+
+/** The help shown when turning on failed: Brave's setting, another push service, or the internet. */
+export function turnOnFailedText(e: unknown, t: (key: string) => string): string | null {
+  if (e instanceof PushTurnOnError && e.reason === "push_service")
+    return isBrave() ? t("braveHelp") : t("pushServiceFailed");
+  if (e instanceof Error) return t("turnOnFailed");
+  return null;
 }
 
 /**
@@ -42,9 +60,8 @@ export function PushCard() {
     } catch (e) {
       // The server's answers (e.g. "too many tries") are plain objects with a code; a browser or Firebase
       // problem is an Error.
-      if (e instanceof PushTurnOnError && e.reason === "push_service")
-        toast.error(isBrave() ? t("braveHelp") : t("pushServiceFailed"), { duration: 20_000 });
-      else if (e instanceof Error) toast.error(t("turnOnFailed"));
+      const help = turnOnFailedText(e, t);
+      if (help) toast.error(help, { duration: 20_000 });
       else failed(e);
       setState(currentPushState());
     } finally {
