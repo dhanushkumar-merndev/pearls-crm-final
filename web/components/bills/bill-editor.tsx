@@ -247,7 +247,9 @@ export function BillEditor({
     if (!checkAll()) return;
     try {
       const b = await save.mutateAsync();
-      next?.(b);
+      // save_bill's card has no patient credit: keep the one the page loaded (get_bill), or Finalize
+      // never offers "Use advance" and asks for money the patient already paid (05/12/2026).
+      next?.({ ...b, patient_credit_paise: b.patient_credit_paise ?? bill.patient_credit_paise });
     } catch {
       // toast shown by onError
     }

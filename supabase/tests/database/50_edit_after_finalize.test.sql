@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(16);
+select plan(18);
 
 create function pg_temp.login(p_id uuid)
 returns void
@@ -70,6 +70,13 @@ select is((public.amend_bill('50505050-3333-4000-a000-000000000001', pg_temp.lin
   true, 'the header is optional');
 select is((select (bill_at at time zone 'Asia/Kolkata')::date from public.bills where id = '50505050-3333-4000-a000-000000000001'),
   (select today - 3 from k), 'no date sent: the date stays');
+-- Review 08/12/2026: Edit keeps Finalize's rules.
+select throws_ok($$ select public.amend_bill('50505050-3333-4000-a000-000000000001',
+  jsonb_build_array(jsonb_build_object('description', 'Peel', 'category_id', (select cat from k), 'rate_paise', 450000,
+    'qty', 1, 'discount_type', 'amount', 'discount_value', 405000, 'gst_rate_bp', 0)), 'big discount later') $$,
+  'P0001', 'discount_limit', 'a receptionist can''t raise the discount past the limit by editing');
+select throws_ok($$ select public.amend_bill('50505050-3333-4000-a000-000000000001', '[]'::jsonb, 'empty it') $$,
+  'P0001', 'invalid_input', 'a finalized bill can''t be emptied to ₹0 by editing');
 
 select pg_temp.login('50505050-0000-4000-a000-0000000000c1');
 select throws_ok($$ select public.amend_bill('50505050-3333-4000-a000-000000000001', pg_temp.lines(1), 'sales try') $$,
