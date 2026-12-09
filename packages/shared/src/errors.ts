@@ -85,6 +85,7 @@ export const ERROR_CODES = [
   "treatment_fully_billed",
   "cancel_finance_first",
   "stock_already_used",
+  "payment_locked",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

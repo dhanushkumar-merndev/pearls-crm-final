@@ -6,14 +6,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
-import { formatDate, formatTime } from "@pearl/shared";
+import { formatDate, formatINR, formatTime } from "@pearl/shared";
 import { AppointmentActions, type ApptCard } from "@/components/appointments/appointment-actions";
 import { ApptStatusBadge } from "@/components/appointments/status";
 import { PatientAdmissionsTab } from "@/components/admissions/patient-admissions-tab";
 import { BillChip, type BillChipData } from "@/components/bills/bill-for";
 import { StartSummaryDialog } from "@/components/discharge/start-summary-dialog";
+import { StatTile } from "@/components/kpi/stat-tile";
 import type { PatientHit } from "@/components/patients/patient-picker";
-import { TreatmentsTab } from "@/components/treatments/treatments-tab";
+import { TreatmentsTab, type Treatment } from "@/components/treatments/treatments-tab";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,26 +39,79 @@ export function CareTab({ patient }: { patient: PatientHit }) {
   const isSection = useCallback((v: string): v is CareSection => (CARE_SECTIONS as readonly string[]).includes(v), []);
   const [section, setSection] = useUrlParam<CareSection>("care", "treatments", isSection);
   return (
-    <Tabs value={section} onValueChange={(v) => isSection(v) && setSection(v)} className="flex flex-col gap-3">
-      <TabsList aria-label={t("sectionsLabel")}>
-        {CARE_SECTIONS.map((s) => (
-          <TabsTrigger key={s} value={s}>
-            {t(`sections.${s}`)}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      <TabsContent value="treatments" className="flex flex-col gap-3">
-        <p className="text-[0.95rem] text-text-secondary">{t("treatmentsHint")}</p>
-        <TreatmentsTab patient={patient} />
-      </TabsContent>
-      <TabsContent value="stays" className="flex flex-col gap-3">
-        <PatientAdmissionsTab patient={patient} />
-      </TabsContent>
-      <TabsContent value="visits" className="flex flex-col gap-3">
-        <p className="text-[0.95rem] text-text-secondary">{t("visitsHint")}</p>
-        <PatientVisits patientId={patient.id} />
-      </TabsContent>
-    </Tabs>
+    <div className="flex flex-col gap-4">
+      <CareTotals patientId={patient.id} />
+      <Tabs value={section} onValueChange={(v) => isSection(v) && setSection(v)} className="flex flex-col gap-3">
+        <TabsList aria-label={t("sectionsLabel")}>
+          {CARE_SECTIONS.map((s) => (
+            <TabsTrigger key={s} value={s}>
+              {t(`sections.${s}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="treatments" className="flex flex-col gap-3">
+          <p className="text-[0.95rem] text-text-secondary">{t("treatmentsHint")}</p>
+          <TreatmentsTab patient={patient} />
+        </TabsContent>
+        <TabsContent value="stays" className="flex flex-col gap-3">
+          <PatientAdmissionsTab patient={patient} />
+        </TabsContent>
+        <TabsContent value="visits" className="flex flex-col gap-3">
+          <p className="text-[0.95rem] text-text-secondary">{t("visitsHint")}</p>
+          <PatientVisits patientId={patient.id} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+/**
+ * The money boxes of all the patient's treatments, like the Bills tab's (owner 09/12/2026). Same
+ * numbers as each treatment card: amount = agreed price, or what is billed when that is more (a
+ * cancelled treatment counts only its bills); paid; balance due. Same list as the Treatments tab.
+ */
+function CareTotals({ patientId }: { patientId: string }) {
+  const t = useTranslations("care.kpi");
+  const list = useQuery({
+    queryKey: ["patient_treatments", patientId],
+    queryFn: () => rpc<Treatment[]>("patient_treatments_list", { p_patient_id: patientId }),
+    staleTime: 0,
+  });
+  if (!list.data || list.data.length === 0) return null;
+  let total = 0;
+  let paid = 0;
+  let due = 0;
+  let finance = 0;
+  let sessions = 0;
+  let done = 0;
+  let open = 0;
+  let counted = 0;
+  for (const tr of list.data) {
+    const billed = tr.billed_paise ?? 0;
+    const agreed = tr.agreed_price_paise ?? (tr.pricing === "package" ? tr.package_price_paise : 0);
+    total += tr.status === "cancelled" ? billed : Math.max(agreed, billed);
+    paid += tr.paid_paise ?? 0;
+    due += tr.due_paise ?? 0;
+    finance += tr.emi_pending_paise ?? 0;
+    if (tr.status !== "cancelled") {
+      counted += 1;
+      sessions += tr.sessions.filter((s) => s.status !== "skipped").length;
+      done += tr.done_count;
+    }
+    if (tr.status === "active" || tr.status === "on_hold") open += 1;
+  }
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="care-totals">
+      <StatTile label={t("total")} value={formatINR(total)} hint={t("totalHint", { n: counted })} />
+      <StatTile label={t("paid")} value={formatINR(paid)} />
+      <StatTile
+        label={t("due")}
+        value={formatINR(due)}
+        tone={due > 0 ? "warning" : undefined}
+        hint={finance > 0 ? t("financeHint", { amount: formatINR(finance) }) : undefined}
+      />
+      <StatTile label={t("open")} value={String(open)} hint={t("sessionsHint", { done, total: sessions })} />
+    </div>
   );
 }
 

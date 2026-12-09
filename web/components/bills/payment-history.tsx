@@ -1,17 +1,23 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import { formatDateTime, formatINR } from "@pearl/shared";
 import { PaidBills, type PaymentRef, type TimelineItem } from "@/components/patients/timeline-event";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Card, CardTitle } from "@/components/ui/card";
 import { LoadMore } from "@/components/ui/load-more";
 import { RowSkeletons } from "@/components/ui/skeletons";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyRow, Table, TD, TH, THead, TR } from "@/components/ui/table";
 import { rpc } from "@/lib/rpc";
+import { useMe } from "@/lib/use-me";
 import { cn } from "@/lib/utils";
+import { EditPaymentDialog } from "./edit-payment-dialog";
 
 /**
  * Patient file → Bills: every payment, advance and refund (newest first) with its mode and the
@@ -20,6 +26,11 @@ import { cn } from "@/lib/utils";
 export function PaymentHistory({ patientId }: { patientId: string }) {
   const t = useTranslations("patientFile.payments");
   const line = useTranslations("patientFile.line");
+  const tp = useTranslations("editPayment");
+  const me = useMe();
+  // Edit a payment's mode / amount / reference (owner 09/12/2026): reception + admin.
+  const canEdit = me?.role === "admin" || me?.role === "receptionist";
+  const [editing, setEditing] = useState<string | null>(null);
   const list = useInfiniteQuery({
     queryKey: ["patient_timeline", patientId, "payment"],
     initialPageParam: null as string | null,
@@ -45,11 +56,12 @@ export function PaymentHistory({ patientId }: { patientId: string }) {
             <TH>{t("mode")}</TH>
             <TH>{t("for")}</TH>
             <TH className="text-right">{t("amount")}</TH>
+            {canEdit && <TH className="w-12"><span className="sr-only">{tp("edit")}</span></TH>}
           </tr>
         </THead>
         <tbody>
-          {list.isPending && <RowSkeletons asRow rows={2} cols={5} />}
-          {list.data && rows.length === 0 && <EmptyRow colSpan={5}>{t("none")}</EmptyRow>}
+          {list.isPending && <RowSkeletons asRow rows={2} cols={canEdit ? 6 : 5} />}
+          {list.data && rows.length === 0 && <EmptyRow colSpan={canEdit ? 6 : 5}>{t("none")}</EmptyRow>}
           {rows.map(({ at, p }) => (
             <TR key={p.payment_id} className={cn(p.cancelled && "text-text-secondary")}>
               <TD className="whitespace-nowrap">{formatDateTime(new Date(at))}</TD>
@@ -73,11 +85,29 @@ export function PaymentHistory({ patientId }: { patientId: string }) {
               <TD className={cn("text-right tabular-nums", p.cancelled && "line-through")}>
                 {p.kind === "refund" ? `−${formatINR(p.amount_paise)}` : formatINR(p.amount_paise)}
               </TD>
+              {canEdit && (
+                <TD className="text-right">
+                  {!p.cancelled && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${tp("edit")} ${formatINR(p.amount_paise)} · ${p.mode ?? ""}`}
+                      title={tp("edit")}
+                      onClick={() => setEditing(p.payment_id)}
+                    >
+                      <Pencil aria-hidden />
+                    </Button>
+                  )}
+                </TD>
+              )}
             </TR>
           ))}
         </tbody>
       </Table>
       <LoadMore hasMore={list.hasNextPage} loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()} />
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        {editing && <EditPaymentDialog paymentId={editing} onDone={() => setEditing(null)} />}
+      </Dialog>
     </Card>
   );
 }

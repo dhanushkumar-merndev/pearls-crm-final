@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { clinicProfileSchema, createStaffSchema, numberSeriesSchema } from "./admin";
 import { bookSchema, cancelSchema } from "./appointments";
 import { istDateString } from "@pearl/shared";
-import { billSchema, finalizeSchema, paymentSchema } from "./billing";
+import { billSchema, editPaymentSchema, finalizeSchema, paymentSchema } from "./billing";
 import { admissionSchema, doctorHoursSchema, doctorLeaveSchema, editTreatmentSchema, followupSchema, startTreatmentSchema, stayChargesSchema } from "./clinical";
 import { backupSchema, purgeSchema, targetSchema } from "./ops";
 import { adjustStockSchema, purchaseSchema } from "./pharmacy";
@@ -256,4 +256,26 @@ describe("sales", () => {
     expect(quoteSubtotal([{ qty: "2", price: 150_000 }, { qty: 1, price: null }, { qty: "x", price: 5 }])).toBe(300_000);
   });
 
+});
+
+describe("editPaymentSchema (owner 09/12/2026: ₹200 cash → ₹500 UPI)", () => {
+  it("needs a mode, an amount and a reason", () => {
+    expect(errs(editPaymentSchema(null), { mode: null, amount: null, reference: "", reason: "" })).toEqual({
+      mode: "choose",
+      amount: "required",
+      reason: "required",
+    });
+  });
+  it("keeps a bill payment within what the bill allows", () => {
+    expect(errs(editPaymentSchema(80000), { mode: item(), amount: 90000, reference: "", reason: "wrong amount" })).toEqual({ amount: "editPayment.tooMuch" });
+    expect(editPaymentSchema(80000).parse({ mode: item(), amount: 50000, reference: " UPI-1 ", reason: "wrong mode" })).toEqual({
+      mode: item().id,
+      amount: 50000,
+      reference: "UPI-1",
+      reason: "wrong mode",
+    });
+  });
+  it("an advance has no limit here (the database checks refunds)", () => {
+    expect(errs(editPaymentSchema(null), { mode: item(), amount: 9_000_000, reference: "", reason: "was more" })).toEqual({});
+  });
 });

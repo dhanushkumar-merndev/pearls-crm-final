@@ -74,5 +74,6 @@
     <string name="error_treatment_fully_billed">This treatment is fully billed. Open its bill from the bills shown on the card.</string>
     <string name="error_cancel_finance_first">Cancel the finance company\'s receipt first.</string>
     <string name="error_stock_already_used">That much has already been sold from this batch, so the quantity can\'t go that low.</string>
+    <string name="error_payment_locked">This is part of an EMI plan, so its amount can\'t change. Change its mode here, or cancel the receipt (admin) and take it again.</string>
     <string name="error_unknown">Something went wrong. Please try again.</string>
 </resources>

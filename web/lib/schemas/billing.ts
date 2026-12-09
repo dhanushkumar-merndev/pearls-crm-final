@@ -200,6 +200,18 @@ export const applyAdvanceSchema = (max: number) =>
   z.object({ amount: requiredPaise(1).refine((v) => v <= max, { error: "bill.advanceTooMuch" }) });
 
 /**
+ * Edit a payment (owner 09/12/2026: ₹200 cash → ₹500 UPI on the same bill): mode, amount, reference and
+ * a reason. `max`: the most a bill payment can become (itself + what its bills still owe), else null.
+ */
+export const editPaymentSchema = (max: number | null) =>
+  z.object({
+    mode: requiredItem(),
+    amount: requiredPaise(1).refine((v) => max === null || v <= max, { error: "editPayment.tooMuch" }),
+    reference: optionalText(80),
+    reason: requiredReason(300),
+  });
+
+/**
  * "What is this bill for?" before a new bill: a visit (`appointment:<id>`), a session done without a
  * booking (`session:<id>`), a whole treatment (`treatment:<id>`), an IP stay (`admission:<id>`), or `none`.
  */

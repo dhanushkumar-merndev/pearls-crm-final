@@ -243,7 +243,8 @@
     "emi_down_unpaid": "Take the whole down payment on this receipt and choose how it was paid.",
     "emi_remaining_over": "More than the remaining amount (agreed − approved).",
     "emi_finance_mode": "“EMI – finance company” isn't a way the patient pays. The finance company's money is added by “The finance company has already paid” or “Finance received”.",
-    "treatment_fully_billed": "This treatment is fully billed. Open its bill from the bills shown on the card."
+    "treatment_fully_billed": "This treatment is fully billed. Open its bill from the bills shown on the card.",
+    "payment_locked": "This is part of an EMI plan, so its amount can't change. Change its mode here, or cancel the receipt (admin) and take it again."
   },
   "common": {
     "saved": "Saved ✓",
@@ -1964,6 +1965,28 @@
     "downMustMatch": "The modes must add up to the down payment",
     "remainingTooMuch": "More than the remaining amount (agreed − approved)",
     "emiNothingToday": "Nothing is paid today: enter the down payment, tick “pays the remaining now”, or tick that the finance company has paid."
+  },
+  "editPayment": {
+    "edit": "Edit payment",
+    "editShort": "Edit",
+    "title": "Edit payment",
+    "description": "Received {date}. It stays the same payment: same bill, same receipt number, same date.",
+    "receipt": "Receipt {no}",
+    "paidBills": "On bill",
+    "mode": "Mode",
+    "amount": "Amount",
+    "maxHint": "At most {amount} (what the bill allows)",
+    "lockedHint": "Part of an EMI plan: the amount stays the same.",
+    "reference": "Reference",
+    "referenceHint": "UPI / card / cheque number, if any",
+    "reason": "Why are you changing it?",
+    "save": "Save changes",
+    "saved": "Payment changed to {amount}",
+    "tooMuch": "More than the bill allows",
+    "noChange": "Nothing has changed.",
+    "history": "Changes",
+    "historyLine": "{when} · {by}: {before} → {after}",
+    "edited": "edited"
   },
   "printReceipt": {
     "title": {
@@ -4279,6 +4302,15 @@
     }
   },
   "care": {
+    "kpi": {
+      "total": "Treatment amount",
+      "totalHint": "Agreed price (or billed, if more) of {n, plural, one {# treatment} other {# treatments}}",
+      "paid": "Paid",
+      "due": "Balance due",
+      "financeHint": "{amount} still to come from finance",
+      "open": "Open treatments",
+      "sessionsHint": "{done} of {total} sessions done"
+    },
     "treatments": "Treatments and surgeries",
     "treatmentsHint": "Each treatment with its sessions and money. “Make bill” makes its Surgery bill already filled in.",
     "stays": "IP stays",

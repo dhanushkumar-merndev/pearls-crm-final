@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
 import { formatDateTime, formatINR } from "@pearl/shared";
 import { BillEditor } from "@/components/bills/bill-editor";
+import { EditPaymentDialog } from "@/components/bills/edit-payment-dialog";
 import { NewBreakdownDialog } from "@/components/breakdown/new-breakdown-dialog";
 import { StartSummaryDialog } from "@/components/discharge/start-summary-dialog";
 import { useBillForLabel } from "@/components/bills/bill-for";
@@ -34,8 +35,16 @@ import { useFeedback } from "@/lib/use-feedback";
 import { cn } from "@/lib/utils";
 import { useZodForm } from "@/lib/use-zod-form";
 
-interface PrintData extends Bill {
-  payments: { received_at: string; mode: string; reference: string | null; amount_paise: number }[];
+/** One payment on this bill (bill_payments): the part that went to this bill, and the whole payment. */
+interface BillPayment {
+  payment_id: string;
+  received_at: string;
+  mode: string;
+  reference: string | null;
+  amount_paise: number;
+  payment_paise: number;
+  receipt_no: string | null;
+  edits: number;
 }
 
 export function BillScreen({ initial }: { initial: Bill }) {
@@ -219,10 +228,16 @@ function Paperwork({ bill: b }: { bill: Bill }) {
 
 function BillView({ bill: b }: { bill: Bill }) {
   const t = useTranslations("bill");
-  const print = useQuery({
-    queryKey: ["bill_view", b.id, b.version, b.received_paise],
-    queryFn: () => rpc<PrintData>("bill_print_data", { p_bill_id: b.id, p_count: false }),
+  const me = useMe();
+  const queryClient = useQueryClient();
+  const payments = useQuery({
+    queryKey: ["bill_payments", b.id, b.version, b.received_paise],
+    queryFn: () => rpc<BillPayment[]>("bill_payments", { p_bill_id: b.id }),
   });
+  // Edit a payment's mode / amount / reference (owner 09/12/2026): reception + admin.
+  const canEditPay = me?.role === "admin" || me?.role === "receptionist";
+  const [editing, setEditing] = useState<string | null>(null);
+  const tp = useTranslations("editPayment");
   // Final bill: by category (only worth it with more than one); any bill: GST by rate.
   const { groups, byRate } = billBreakdown(b.items, { grouped: b.bill_type === "final_bill", otherLabel: t("otherCategory") });
   const grouped = b.bill_type === "final_bill" && groups.length > 1;
@@ -277,18 +292,44 @@ function BillView({ bill: b }: { bill: Bill }) {
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card className="flex flex-col gap-2">
           <CardTitle>{t("payments")}</CardTitle>
-          {print.data?.payments.length === 0 && <p className="text-text-secondary">{t("noPayments")}</p>}
-          <ul className="flex flex-col gap-1">
-            {print.data?.payments.map((p, i) => (
-              <li key={i} className="flex justify-between gap-3 tabular-nums">
-                <span>
+          {payments.data?.length === 0 && <p className="text-text-secondary">{t("noPayments")}</p>}
+          <ul className="flex flex-col gap-1" data-testid="bill-payments">
+            {payments.data?.map((p) => (
+              <li key={p.payment_id} className="flex items-center justify-between gap-3 tabular-nums">
+                <span className="min-w-0">
                   {formatDateTime(new Date(p.received_at))} · {p.mode}
                   {p.reference ? ` · ${p.reference}` : ""}
+                  {p.receipt_no && <span className="text-text-secondary"> · {p.receipt_no}</span>}
+                  {p.edits > 0 && <span className="text-text-secondary"> · {tp("edited")}</span>}
                 </span>
-                <span>{formatINR(p.amount_paise)}</span>
+                <span className="flex shrink-0 items-center gap-1">
+                  {formatINR(p.amount_paise)}
+                  {canEditPay && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`${tp("edit")} ${formatINR(p.amount_paise)} · ${p.mode}`}
+                      title={tp("edit")}
+                      onClick={() => setEditing(p.payment_id)}
+                    >
+                      <Pencil aria-hidden />
+                    </Button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
+          <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+            {editing && (
+              <EditPaymentDialog
+                paymentId={editing}
+                onDone={() => {
+                  setEditing(null);
+                  void queryClient.invalidateQueries({ queryKey: ["bill", b.id] });
+                }}
+              />
+            )}
+          </Dialog>
         </Card>
         <Card className="grid grid-cols-2 gap-y-1 tabular-nums">
           <span className="text-text-secondary">{t("gross")}</span>
