@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { formatDate, formatDateTime } from "@pearl/shared";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { Letterhead, type Clinic } from "../../../letterhead";
+import { CopyLabel } from "../../../copy-choice";
 import { PrintToolbar } from "../../../print-toolbar";
 
 export const metadata: Metadata = { title: "Print discharge summary" };
@@ -96,7 +97,7 @@ export default async function PrintDischargePage({
   const op = (p.kind ?? d.kind) === "op";
   return (
     <>
-      {!preview && <PrintToolbar />}
+      {!preview && <PrintToolbar copy={d.copy === "draft" ? null : d.copy} />}
       <div className="sheet">
         {d.copy === "draft" && <div className="stamp">{t("draft")}</div>}
         <table className="pages">
@@ -111,7 +112,11 @@ export default async function PrintDischargePage({
             <tr>
               <td>
                 <div className="doc-title dc-title">
-                  {d.copy !== "draft" && <span className="copy">{t(`copy.${d.copy}`)}</span>}
+                  {d.copy !== "draft" && (
+                    <span className="copy">
+                      <CopyLabel initial={d.copy} labels={{ original: t("copy.original"), duplicate: t("copy.duplicate") }} />
+                    </span>
+                  )}
                   {t("title")}
                 </div>
                 {/* The owner's layout (04/12/2026): name, age, sex, IP number, admission and discharge

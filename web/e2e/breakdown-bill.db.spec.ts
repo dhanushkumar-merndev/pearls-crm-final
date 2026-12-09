@@ -60,7 +60,7 @@ test("breakdown bill: from a surgery bill, split a line, finalize, print; dues u
   const href = await page.getByRole("link", { name: "Print" }).getAttribute("href");
   expect(href).toMatch(/^\/print\/breakdown\//);
   await page.goto(href!);
-  await expect(page.getByText("Original", { exact: true })).toBeVisible();
+  await expect(page.locator(".copy").getByText("Original", { exact: true })).toBeVisible();
   await expect(page.getByText("OT charges")).toBeVisible();
   await expect(page.getByText("E2E Insurance Co")).toBeVisible();
   // The clinic's IP bill layout (owner 04/12/2026): summary of charges, then billing details.

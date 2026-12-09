@@ -1220,7 +1220,10 @@
   },
   "print": {
     "print": "Print",
-    "close": "Close"
+    "close": "Close",
+    "copyAs": "Print as",
+    "original": "Original",
+    "duplicate": "Duplicate"
   },
   "printPreview": {
     "button": "Preview",

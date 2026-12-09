@@ -7,6 +7,7 @@ import { billBreakdown } from "@/lib/bill-breakdown";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { IpBill, type IpPayment, type IpStay } from "../../../ip-bill";
 import { Letterhead, Watermark, type Clinic } from "../../../letterhead";
+import { CopyLabel } from "../../../copy-choice";
 import { PrintToolbar } from "../../../print-toolbar";
 
 export const metadata: Metadata = { title: "Print bill" };
@@ -56,6 +57,9 @@ export default async function PrintBillPage({
   const received = b.payments.reduce((s, p) => s + p.amount_paise, 0);
   const balance = grand - received;
   const tax = b.cgst_paise + b.sgst_paise;
+  // Original / Duplicate: chosen on the toolbar (owner 09/12/2026); a draft or cancelled bill has its stamp instead.
+  const copyKind = b.copy === "original" || b.copy === "duplicate" ? b.copy : null;
+  const copyLabel = copyKind && <CopyLabel initial={copyKind} labels={{ original: t("copy.original"), duplicate: t("copy.duplicate") }} />;
   // HSN / SAC in its own column when any line has one (owner 04/12/2026: "HSN code, professional").
   const showCode = b.items.some((i) => i.hsn_sac);
   // #, particulars, (date), (HSN/SAC), qty, rate, (disc.), (taxable, CGST %, CGST, SGST %, SGST), amount.
@@ -72,12 +76,12 @@ export default async function PrintBillPage({
     const extras = (ex ?? { stay: null, payments: [], referred_by: null }) as { stay: IpStay | null; payments: IpPayment[]; referred_by: string | null };
     return (
       <>
-        {!preview && <PrintToolbar />}
+        {!preview && <PrintToolbar copy={copyKind} />}
         <IpBill
           testId="ip-bill"
           header={b.header}
           title={t("title.final_bill")}
-          copy={b.copy === "original" || b.copy === "duplicate" ? t(`copy.${b.copy}`) : null}
+          copy={copyLabel}
           stamp={b.copy === "cancelled" || b.copy === "draft" ? t(`stamp.${b.copy}`) : null}
           billNo={b.bill_no}
           billDate={b.bill_at ?? b.created_at}
@@ -114,7 +118,7 @@ export default async function PrintBillPage({
 
   return (
     <>
-      {!preview && <PrintToolbar />}
+      {!preview && <PrintToolbar copy={copyKind} />}
       <div className="sheet bill">
         {(b.copy === "cancelled" || b.copy === "draft") && <div className="stamp">{t(`stamp.${b.copy}`)}</div>}
         <Watermark clinic={b.header} />
@@ -131,7 +135,7 @@ export default async function PrintBillPage({
               <dt>{t("date")}</dt>
               <dd>{b.bill_at ? formatDateTime(new Date(b.bill_at)) : formatDate(new Date(b.created_at))}</dd>
             </div>
-            {(b.copy === "original" || b.copy === "duplicate") && <span className="copy">{t(`copy.${b.copy}`)}</span>}
+            {copyLabel && <span className="copy">{copyLabel}</span>}
           </dl>
         </div>
 

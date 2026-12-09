@@ -72,10 +72,10 @@ test("receipt: new service on the fly, split payment, original then duplicate pr
   await page.keyboard.press("Escape");
 
   await page.goto(href!);
-  await expect(page.getByText("Original", { exact: true })).toBeVisible();
+  await expect(page.locator(".copy").getByText("Original", { exact: true })).toBeVisible();
   await expect(page.getByText(service).first()).toBeVisible();
   await page.goto(href!);
-  await expect(page.getByText("Duplicate", { exact: true })).toBeVisible();
+  await expect(page.locator(".copy").getByText("Duplicate", { exact: true })).toBeVisible();
 });
 
 test("bill date: today when made, kept on reopening, changeable to another day, kept by Finalize (owner 27/11/2026)", async ({ page }) => {

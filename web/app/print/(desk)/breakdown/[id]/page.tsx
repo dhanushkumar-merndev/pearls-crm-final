@@ -6,6 +6,7 @@ import type { BreakdownBill } from "@/components/breakdown/types";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { IpBill, type IpPayment, type IpStay } from "../../../ip-bill";
 import type { Clinic } from "../../../letterhead";
+import { CopyLabel } from "../../../copy-choice";
 import { PrintToolbar } from "../../../print-toolbar";
 
 export const metadata: Metadata = { title: "Print breakdown bill" };
@@ -63,15 +64,17 @@ export default async function PrintBreakdownPage({
   const { data: ex } = await supabase.rpc("ip_bill_extras", { p_breakdown_id: id });
   const extras = (ex ?? { stay: null, payments: [], referred_by: null }) as { stay: IpStay | null; payments: IpPayment[]; referred_by: string | null };
 
+  // Original / Duplicate: chosen on the toolbar (owner 09/12/2026).
+  const copyKind = b.copy === "original" || b.copy === "duplicate" ? b.copy : null;
   return (
     <>
-      {!preview && <PrintToolbar />}
+      {!preview && <PrintToolbar copy={copyKind} />}
       <IpBill
         testId="breakdown-ip-bill"
         header={b.header}
         title={t("title")}
         subtitle={t("subtitle")}
-        copy={b.copy === "original" || b.copy === "duplicate" ? t(`copy.${b.copy}`) : null}
+        copy={copyKind && <CopyLabel initial={copyKind} labels={{ original: t("copy.original"), duplicate: t("copy.duplicate") }} />}
         stamp={b.copy === "cancelled" || b.copy === "draft" ? t(`stamp.${b.copy}`) : null}
         billNo={b.bb_no}
         billDate={b.bill_date}

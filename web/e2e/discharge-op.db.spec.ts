@@ -87,7 +87,7 @@ test("OP discharge summary: from the Bills tab, filled with the session, finaliz
 
   const href = await page.getByRole("link", { name: "Print" }).getAttribute("href");
   await page.goto(href!);
-  await expect(page.getByText("Original", { exact: true })).toBeVisible();
+  await expect(page.locator(".copy").getByText("Original", { exact: true })).toBeVisible();
   await expect(page.getByText("OP (day care)")).toBeVisible();
   await expect(page.getByText(`${name} had Laser hair reduction — 6 sessions on`)).toBeVisible();
 

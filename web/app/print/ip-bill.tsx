@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { amountInWords, formatDate, formatDateTime, formatINR } from "@pearl/shared";
 import { Letterhead, Watermark, type Clinic } from "./letterhead";
@@ -41,7 +42,7 @@ export interface IpBillProps {
   header: Clinic & { terms?: string[] };
   title: string;
   subtitle?: string | null;
-  copy?: string | null;
+  copy?: ReactNode;
   stamp?: string | null;
   billNo: string | null;
   billDate: string;

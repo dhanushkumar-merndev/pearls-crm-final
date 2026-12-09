@@ -121,7 +121,7 @@ test("IP stay: final bill without double counting, discharge summary with the ri
 
   const href = await page.getByRole("link", { name: "Print" }).getAttribute("href");
   await page.goto(href!);
-  await expect(page.getByText("Original", { exact: true })).toBeVisible();
+  await expect(page.locator(".copy").getByText("Original", { exact: true })).toBeVisible();
   await expect(page.getByText(/She underwent Septoplasty/)).toBeVisible();
   await expect(page.getByText(/Her post-operative course was uneventful/)).toBeVisible();
 });

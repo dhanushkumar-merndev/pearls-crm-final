@@ -47,6 +47,15 @@ html:has(.print-root) body {
   padding: 0 20px;
   cursor: pointer;
 }
+.print-root .toolbar .copy-choice {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+.print-root .toolbar .copy-choice button[aria-pressed="true"] {
+  background: #000;
+  color: #fff;
+}
 /* Letterhead: logo + name + address | contacts; on bills a thin line of legal ids below. */
 .print-root .lh {
   margin-bottom: 10px;
