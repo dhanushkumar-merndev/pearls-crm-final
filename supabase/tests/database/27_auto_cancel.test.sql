@@ -48,7 +48,8 @@ insert into public.doctors (id, full_name, slot_minutes, capacity_override) valu
 insert into public.doctor_schedules (doctor_id, weekday, start_time, end_time)
 select '27272727-3333-4000-a000-000000000001', d, '00:00', '23:59' from generate_series(1, 7) d;
 delete from public.holidays where day between current_date - 1 and current_date + 2;
-insert into public.app_settings (section, value) values ('appointments', '{"auto_cancel_hours_before": 12}')
+-- Second reminder off here: these cases are about the first one (57_reminders covers the second).
+insert into public.app_settings (section, value) values ('appointments', '{"auto_cancel_hours_before": 12, "second_reminder_hours_before": 0}')
 on conflict (section) do update set value = public.app_settings.value || excluded.value;
 
 create function pg_temp.at(p_hours integer)

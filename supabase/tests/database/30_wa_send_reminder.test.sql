@@ -60,7 +60,8 @@ select pg_temp.book('02', '30303030-2222-4000-a000-000000000001', null, -2);
 select pg_temp.book('03', '30303030-2222-4000-a000-000000000001', null, 50, 'cancelled');
 select pg_temp.book('04', '30303030-2222-4000-a000-000000000002', null, 30);
 select pg_temp.book('05', null, '30303030-3333-4000-a000-000000000001', 20, 'pending_confirmation');
-select pg_temp.book('06', '30303030-2222-4000-a000-000000000001', null, 10);
+-- Still waiting for a YES: only those get the automatic reminder (owner 10/12/2026).
+select pg_temp.book('06', '30303030-2222-4000-a000-000000000001', null, 10, 'pending_confirmation');
 
 ------------------------------------------------------------------------------
 -- Through the clinic's WhatsApp
@@ -90,7 +91,7 @@ select public.wa_due_reminders();
 select is((select count(*)::int from public.wa_messages where appointment_id = '30303030-4444-4000-a000-000000000001'
            and purpose = 'appointment_reminder'), 2, 'sent by hand → the automatic reminder is not sent again');
 select is((select count(*)::int from public.wa_messages where dedupe_key = 'reminder:30303030-4444-4000-a000-000000000006'), 1,
-  'another booking still gets its automatic one');
+  'another booking still waiting for a YES gets its automatic one');
 
 ------------------------------------------------------------------------------
 -- Only before the visit; who may send

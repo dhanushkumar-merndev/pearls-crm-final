@@ -315,6 +315,7 @@ function SettingsForm() {
   const stored = useWaSettings();
   const [form, setForm] = useState<WaSettings>(() => readSettings("whatsapp", null));
   const [stopReply, setStopReply] = useState("");
+  const [confirmReply, setConfirmReply] = useState("");
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!stored.isSuccess || loaded) return;
@@ -322,6 +323,7 @@ function SettingsForm() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time copy of server data into the editable form
     setForm(v);
     setStopReply(v.stop_reply ?? "");
+    setConfirmReply(v.confirm_reply ?? "");
     setLoaded(true);
   }, [stored.isSuccess, stored.data, loaded]);
   const checks = useZodForm(SETTINGS_SCHEMAS.whatsapp);
@@ -351,10 +353,11 @@ function SettingsForm() {
       templates_enabled: latest.templates_enabled,
       monthly_budget_paise: latest.monthly_budget_paise,
       stop_reply: stopReply.trim() === "" ? null : stopReply,
+      confirm_reply: confirmReply.trim() === "" ? null : confirmReply,
     });
     if (clean) save.mutate(clean);
   }
-  const bool = (k: "enabled" | "send_booking_confirmation" | "send_reminders", hint?: string) => (
+  const bool = (k: "enabled" | "send_booking_confirmation" | "send_reminders" | "send_confirm_reply", hint?: string) => (
     <Checkbox label={t(`s.${k}`)} hint={hint} checked={form[k]} onChange={(e) => set(k, e.target.checked)} className="sm:col-span-2" />
   );
   return (
@@ -368,6 +371,23 @@ function SettingsForm() {
           {bool("enabled", t("s.enabledHint"))}
           {bool("send_booking_confirmation")}
           {bool("send_reminders", t("s.remindersHint"))}
+          {bool("send_confirm_reply", t("s.confirmReplyOnHint"))}
+          {form.send_confirm_reply && (
+            <Field label={t("s.confirm_reply")} error={checks.error("confirm_reply")} hint={t.raw("s.confirmReplyHint") as string} className="sm:col-span-2">
+              {(a) => (
+                <Textarea
+                  {...a}
+                  rows={2}
+                  maxLength={1000}
+                  value={confirmReply}
+                  onChange={(e) => {
+                    setConfirmReply(e.target.value);
+                    checks.clear("confirm_reply");
+                  }}
+                />
+              )}
+            </Field>
+          )}
           <Field label={t("s.quiet_start")} error={checks.error("quiet_start")} hint={t("s.quietHint")}>
             {(a) => <TimePicker {...a} value={form.quiet_start} onChange={(v) => set("quiet_start", v)} />}
           </Field>

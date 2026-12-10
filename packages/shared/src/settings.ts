@@ -25,8 +25,11 @@ export const SETTINGS_SCHEMAS = {
       day_end: hhmm.default("20:00"),
       working_days: z.array(int(1, 7)).min(1, { error: "choose" }).max(7).default([1, 2, 3, 4, 5, 6]),
       confirm_hours_before: int(0, 72).default(4),
+      /** The reminder, only to bookings still waiting for a YES (owner 10/12/2026). */
       reminder_hours_before: int(0, 168).default(24),
-      /** Not confirmed this many hours before (and the reminder reached them) → auto-cancelled; 0 = off. */
+      /** Still no YES: one more reminder this many hours before; 0 = off. */
+      second_reminder_hours_before: int(0, 72).default(12),
+      /** Not confirmed this many hours before (and the last reminder reached them 2 h ago) → auto-cancelled; 0 = off. */
       auto_cancel_hours_before: int(0, 72).default(12),
       walk_in_queue: z.boolean().default(true),
     })
@@ -35,6 +38,15 @@ export const SETTINGS_SCHEMAS = {
     .refine((v) => v.auto_cancel_hours_before === 0 || v.reminder_hours_before === 0 || v.auto_cancel_hours_before < v.reminder_hours_before, {
       path: ["auto_cancel_hours_before"],
       message: "autoCancelBeforeReminder",
+    })
+    .refine((v) => v.second_reminder_hours_before === 0 || v.reminder_hours_before === 0 || v.second_reminder_hours_before < v.reminder_hours_before, {
+      path: ["second_reminder_hours_before"],
+      message: "secondBeforeReminder",
+    })
+    // Auto-cancel waits for the second reminder (2 h after it), so it can't open earlier.
+    .refine((v) => v.auto_cancel_hours_before === 0 || v.second_reminder_hours_before === 0 || v.auto_cancel_hours_before <= v.second_reminder_hours_before, {
+      path: ["auto_cancel_hours_before"],
+      message: "autoCancelAfterSecond",
     }),
   billing: z.object({
     tax_inclusive: z.boolean().default(true),
@@ -99,6 +111,10 @@ export const SETTINGS_SCHEMAS = {
     monthly_budget_paise: int(100, 10_000_000_000).nullable().default(null),
     /** Sent once after someone writes STOP. Empty = the built-in text. */
     stop_reply: z.string().trim().max(1000, { error: "max" }).nullable().default(null),
+    /** A YES to a booking gets a thank-you at once (free: they just wrote). */
+    send_confirm_reply: z.boolean().default(true),
+    /** Its text; {name} {date} {time} {doctor} {clinic} are filled in. Empty = the built-in text. */
+    confirm_reply: z.string().trim().max(1000, { error: "max" }).nullable().default(null),
   }),
   /**
    * WhatsApp chat bot (Admin → WhatsApp → Chat bot). The tick boxes come from the Treatments page

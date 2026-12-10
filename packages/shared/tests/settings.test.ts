@@ -34,6 +34,28 @@ describe("settings", () => {
     expect(validateSettings("appointments", { auto_cancel_hours_before: 73 })).toEqual({ ok: false, field: "auto_cancel_hours_before" });
   });
 
+  it("appointments: second reminder 12 h before by default, after the first; auto-cancel waits for it", () => {
+    expect(readSettings("appointments", {}).second_reminder_hours_before).toBe(12);
+    // The live clinic's settings (24 / 12) stay valid.
+    expect(validateSettings("appointments", { reminder_hours_before: 24, auto_cancel_hours_before: 12 }).ok).toBe(true);
+    expect(validateSettings("appointments", { reminder_hours_before: 24, second_reminder_hours_before: 24 })).toEqual({
+      ok: false,
+      field: "second_reminder_hours_before",
+    });
+    expect(validateSettings("appointments", { second_reminder_hours_before: 6, auto_cancel_hours_before: 12 })).toEqual({
+      ok: false,
+      field: "auto_cancel_hours_before",
+    });
+    expect(validateSettings("appointments", { second_reminder_hours_before: 0, auto_cancel_hours_before: 20 }).ok).toBe(true);
+  });
+
+  it("whatsapp: a YES gets a thank-you by default; empty text = the built-in one", () => {
+    const s = readSettings("whatsapp", {});
+    expect(s.send_confirm_reply).toBe(true);
+    expect(s.confirm_reply).toBeNull();
+    expect(validateSettings("whatsapp", { confirm_reply: "x".repeat(1001) })).toEqual({ ok: false, field: "confirm_reply" });
+  });
+
   it("sales: recordings upload only when asked, first 10 minutes", () => {
     const s = readSettings("sales", {});
     expect(s.recording_upload_mode).toBe("sync_only");
