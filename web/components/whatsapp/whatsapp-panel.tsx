@@ -445,7 +445,7 @@ export function ChatMessages({ items, hasMore, loadingMore, onMore, className }:
   return (
     // relative: the screen-reader-only labels (absolute) stay inside this scroll box instead of
     // stretching the page below the inbox.
-    <div ref={scrollRef} onScroll={onScroll} className={cn("chat-wall relative overflow-y-auto px-3 py-2 sm:px-6", className)}>
+    <div ref={scrollRef} onScroll={onScroll} className={cn("chat-wall relative overflow-x-hidden overflow-y-auto px-3 py-2 sm:px-6", className)}>
       {/* Rows come and go while scrolling (virtualised), so the list itself is not a live region:
           only the newest message is read out when it arrives. */}
       <span className="sr-only" aria-live="polite">
@@ -540,11 +540,11 @@ function Bubble({ m }: { m: WaMessage }) {
       )}
     >
       {m.template && <span className="text-[0.9rem] text-text-secondary">{t("template", { name: m.template })}</span>}
-      <p className="flow-root whitespace-pre-wrap break-words">
+      <p className="flow-root whitespace-pre-wrap [overflow-wrap:anywhere]">
         {text || "—"}
         <span className="float-right mt-1 ml-3 flex items-center gap-x-2 text-[0.85rem] leading-5 text-text-secondary">{meta}</span>
       </p>
-      {m.status === "failed" && m.error_text && <span className="text-[0.9rem] text-bad-text">{m.error_text}</span>}
+      {m.status === "failed" && m.error_text && <span className="text-[0.9rem] text-bad-text [overflow-wrap:anywhere]">{m.error_text}</span>}
     </div>
   );
 }

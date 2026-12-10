@@ -73,6 +73,7 @@
     "empty": "You're all caught up.",
     "markAllRead": "Mark all as read",
     "seeAll": "See all notifications",
+    "open": "Open",
     "title": "Notifications",
     "description": "Everything the app has told you, newest first. Opening one marks it as read.",
     "show": "Show",

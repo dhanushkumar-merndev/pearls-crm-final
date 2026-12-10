@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { formatTime } from "@pearl/shared";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { joinSignedIn } from "@/lib/realtime";
 import { rpc } from "@/lib/rpc";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import { viewUrls } from "@/lib/upload";
@@ -112,14 +113,11 @@ export function PhonePanel({
     const channel = supabase
       .channel(`scan:${session.sessionId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "scan_pages", filter: `session_id=eq.${session.sessionId}` }, () => void refresh())
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "scan_sessions", filter: `id=eq.${session.sessionId}` }, () => void refresh())
-      // Once listening, catch up on anything that arrived before.
-      .subscribe((status) => {
-        if (status !== "CLOSED") void refresh(); // also when Realtime is blocked: "Check for pages" then helps
-      });
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "scan_sessions", filter: `id=eq.${session.sessionId}` }, () => void refresh());
+    // Once listening, catch up on anything that arrived before.
+    return joinSignedIn(channel, (status) => {
+      if (status !== "CLOSED") void refresh(); // also when Realtime is blocked: "Check for pages" then helps
+    });
     // refresh changes with `received`; the subscription only needs the session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);

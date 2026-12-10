@@ -1,8 +1,31 @@
 "use client";
 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useEffect, useId, useRef } from "react";
 import { getSupabaseBrowser } from "./supabase/client";
+
+/**
+ * Joins a live channel as the signed-in person, and returns the clean-up for the effect.
+ * A channel joined straight away went in before supabase-js had passed the login to Realtime, so
+ * Realtime checked it as a visitor: a filtered table a visitor can't read ("invalid column for
+ * filter …") was refused and never retried, so the bell and the Today board never updated live
+ * (owner 09/12/2026: "I sent hi, no notification"). setAuth() first reads the session token.
+ */
+export function joinSignedIn(channel: RealtimeChannel, onStatus?: (status: string) => void): () => void {
+  const supabase = getSupabaseBrowser();
+  let gone = false;
+  void supabase.realtime
+    .setAuth()
+    .catch(() => undefined)
+    .then(() => {
+      if (!gone) channel.subscribe(onStatus);
+    });
+  return () => {
+    gone = true;
+    void supabase.removeChannel(channel);
+  };
+}
 
 /**
  * Changes made between the first load and joining (or while reconnecting) send no event, so the
@@ -43,11 +66,8 @@ export function useLiveAppointments(day: string, queryKeys: unknown[][]) {
     };
     const channel = supabase
       .channel(`appointments:${day}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "appointments", filter: `appt_date=eq.${day}` }, refresh)
-      .subscribe(reloadOnJoin(queryClient, keys));
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      .on("postgres_changes", { event: "*", schema: "public", table: "appointments", filter: `appt_date=eq.${day}` }, refresh);
+    return joinSignedIn(channel, reloadOnJoin(queryClient, keys));
   }, [day, keys, queryClient]);
 }
 
@@ -89,20 +109,17 @@ export function useLiveWhatsApp(
         "postgres_changes",
         { event: "*", schema: "public", table: "wa_threads", ...(phone ? { filter: `phone_e164=eq.${phone}` } : {}) },
         refresh,
-      )
-      .subscribe((status) => {
-        onJoin(status);
-        if (status !== "SUBSCRIBED" || !chatKey) return;
-        // Same rule as reloadOnJoin: the first join right after loading needs no reload.
-        const first = !joined;
-        joined = true;
-        const state = queryClient.getQueryCache().find({ queryKey: JSON.parse(chatKey) as unknown[] })?.state;
-        const fresh = state && (state.fetchStatus === "fetching" || Date.now() - state.dataUpdatedAt < 2_000);
-        if (!(first && fresh)) chatRef.current?.refreshNewest();
-      });
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      );
+    return joinSignedIn(channel, (status) => {
+      onJoin(status);
+      if (status !== "SUBSCRIBED" || !chatKey) return;
+      // Same rule as reloadOnJoin: the first join right after loading needs no reload.
+      const first = !joined;
+      joined = true;
+      const state = queryClient.getQueryCache().find({ queryKey: JSON.parse(chatKey) as unknown[] })?.state;
+      const fresh = state && (state.fetchStatus === "fetching" || Date.now() - state.dataUpdatedAt < 2_000);
+      if (!(first && fresh)) chatRef.current?.refreshNewest();
+    });
   }, [phone, keys, chatKey, queryClient, enabled, id]);
 }
 
@@ -118,10 +135,7 @@ export function useLiveBdm(queryKeys: unknown[][]) {
     };
     const channel = supabase
       .channel(`bdm_live:${id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "bdm_live_status" }, refresh)
-      .subscribe(reloadOnJoin(queryClient, keys));
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      .on("postgres_changes", { event: "*", schema: "public", table: "bdm_live_status" }, refresh);
+    return joinSignedIn(channel, reloadOnJoin(queryClient, keys));
   }, [keys, queryClient, id]);
 }

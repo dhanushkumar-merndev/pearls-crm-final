@@ -4,7 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellRing, ListChecks, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,6 +25,7 @@ import {
 } from "@/components/notifications/notification-text";
 import { usePushState } from "@/components/notifications/push-toggle";
 import { ding, dingMuted, setDingMuted, unlockDingOnFirstGesture } from "@/lib/push/ding";
+import { joinSignedIn } from "@/lib/realtime";
 import { useMe } from "@/lib/use-me";
 
 /** Bell with unread count (the newest 10; "See all notifications" opens the full list). Realtime pushes new ones; no polling. */
@@ -36,6 +39,26 @@ export function NotificationBell({ staffId }: { staffId: string }) {
   const [muted, setMuted] = useState(() => typeof window !== "undefined" && dingMuted());
   const queryClient = useQueryClient();
   const queryKey = ["notifications", staffId];
+  const router = useRouter();
+  // The newest alert pops up inside the page too (owner 09/12/2026: "I sent hi, no notification"): the
+  // computer pop-up is held back while a CRM tab is in front, and the ding needs a click first.
+  const showAlert = useEffectEvent((n: Notification) => {
+    if (document.visibilityState !== "visible" || !n.title) return;
+    toast(n.title, {
+      id: `notification-${n.id}`,
+      description: n.body ?? undefined,
+      duration: 12_000,
+      action: n.link
+        ? {
+            label: t("open"),
+            onClick: () => {
+              opened(n);
+              router.push(n.link as string);
+            },
+          }
+        : undefined,
+    });
+  });
 
   const { data } = useQuery({
     queryKey,
@@ -76,14 +99,15 @@ export function NotificationBell({ staffId }: { staffId: string }) {
         },
         (payload) => {
           if (rings) ding(String((payload.new as { id?: string }).id ?? Date.now()));
+          showAlert(payload.new as Notification);
           void queryClient.invalidateQueries({ queryKey: ["notifications", staffId] });
         },
-      )
-      .subscribe();
+      );
+    const leave = joinSignedIn(channel);
     const unlock = rings ? unlockDingOnFirstGesture() : undefined;
     return () => {
       unlock?.();
-      void supabase.removeChannel(channel);
+      leave();
     };
   }, [staffId, queryClient, rings]);
 
