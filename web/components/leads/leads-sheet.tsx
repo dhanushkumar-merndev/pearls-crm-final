@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import {
   dateRangeSchema,
@@ -243,6 +243,32 @@ export function LeadsSheet({
     }
   }
 
+  // The grid fills the rest of the screen (owner 10/12/2026: headings hid under the top bar once the
+  // page itself scrolled, and a gap was left below): its own box scrolls, the page doesn't.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [gridMax, setGridMax] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const el = gridRef.current;
+    if (!el) return;
+    const fit = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      // What comes below it (the pager) and the gaps, plus 32 px of page padding: the page itself
+      // needs no scrolling.
+      const gap = el.parentElement ? parseFloat(getComputedStyle(el.parentElement).rowGap) || 0 : 0;
+      let below = 0;
+      for (let n = el.nextElementSibling; n; n = n.nextElementSibling) below += (n as HTMLElement).offsetHeight + gap;
+      setGridMax(Math.max(256, Math.floor(window.innerHeight - top - below - 32)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (el.parentElement) ro.observe(el.parentElement);
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, []);
+
   const rows = list.data?.rows ?? [];
   const cell = "border border-border px-2 py-1.5 align-top";
   const head =
@@ -354,12 +380,16 @@ export function LeadsSheet({
       </FilterBar>
 
       {list.data && <p className="text-text-secondary">{t("count", { n: list.data.total })}</p>}
-      {/* The grid scrolls inside its own box (both ways); the page never scrolls sideways. */}
+      {/* The grid scrolls inside its own box (both ways); the page never scrolls sideways. `relative`:
+          the screen-reader-only labels in the cells (position: absolute) stay inside this box; without it
+          they escaped the clipping and widened the whole page. */}
       <div
+        ref={gridRef}
         role="region"
         aria-label={ts("gridLabel")}
         tabIndex={0}
-        className="max-h-[calc(100dvh-15rem)] min-h-64 w-full min-w-0 overflow-auto rounded-xl border border-border"
+        style={gridMax ? { maxHeight: gridMax } : undefined}
+        className="relative max-h-[calc(100dvh-15rem)] min-h-64 w-full min-w-0 overflow-auto rounded-xl border border-border"
       >
         <table className="w-max min-w-full border-collapse text-[0.9rem]" data-testid="leads-sheet">
           <thead className="sticky top-0 z-20">
@@ -370,8 +400,8 @@ export function LeadsSheet({
                   scope="col"
                   className={cn(
                     head,
-                    c === "sl" && "sticky left-0 z-30 w-12",
-                    c === "name" && "sticky left-12 z-30",
+                    c === "sl" && "sticky left-0 z-30 w-20 min-w-20",
+                    c === "name" && "sticky left-20 z-30",
                   )}
                 >
                   {ts(`col.${c}`)}
@@ -408,12 +438,12 @@ export function LeadsSheet({
                   <td
                     className={cn(
                       cell,
-                      "sticky left-0 z-10 w-12 bg-background text-right text-text-secondary tabular-nums",
+                      "sticky left-0 z-10 w-20 min-w-20 bg-background text-right whitespace-nowrap text-text-secondary tabular-nums",
                     )}
                   >
                     {r.sl_no}
                   </td>
-                  <td className={cn(cell, "sticky left-12 z-10 bg-background")}>
+                  <td className={cn(cell, "sticky left-20 z-10 bg-background")}>
                     <div className="w-44">
                       <Link
                         href={`/leads/${r.id}`}
