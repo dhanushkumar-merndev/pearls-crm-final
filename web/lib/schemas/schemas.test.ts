@@ -124,6 +124,21 @@ describe("billing", () => {
       use_advance: "bill.advanceTooMuch", "rows.0.mode": "choose", "rows.0.amount": "bill.overpaid",
     });
   });
+  it("finalize with EMI (owner 14/12/2026): plan checks, down paid in full, EMI money adds to the advance", () => {
+    const schema = finalizeSchema({ due: 10000000, credit: 0, needsReason: false, agreed: 10000000 });
+    const row = (amount: number | null, mode = true) => ({ key: "d", mode: mode ? item() : null, amount, reference: "" });
+    const base = { use_advance: null, rows: [], reason: "", emi: true, provider: "Bajaj", approved: 6000000, down: 1000000, finance_paid: false };
+    expect(errs(schema, { ...base, provider: "", approved: 15000000, down_rows: [row(500000, false)] })).toEqual({
+      provider: "required", approved: "payment.emiOverAgreed", "down_rows.0.mode": "choose", "down_rows.0.amount": "payment.downMustMatch",
+    });
+    expect(errs(schema, { ...base, down_rows: [row(500000)] })).toEqual({ "down_rows.0.amount": "payment.downMustMatch" });
+    // Down 10,000 now: up to 10,000 of advance; with the finance company paid too, up to 60,000.
+    expect(errs(schema, { ...base, down_rows: [row(1000000)], use_advance: 2000000 })).toEqual({ use_advance: "bill.advanceTooMuch" });
+    expect(errs(schema, { ...base, finance_paid: true, down_rows: [row(1000000)], use_advance: 6000000, rows: [{ key: "c", mode: item(), amount: 4000000, reference: "" }] })).toEqual({});
+    expect(errs(schema, { ...base, down: null, down_rows: [] })).toEqual({ down: "bill.emiNothingNow" });
+    // Without EMI the EMI fields are ignored.
+    expect(errs(schema, { use_advance: null, rows: [], reason: "", emi: false, provider: "", approved: null, down: null, finance_paid: false, down_rows: [] })).toEqual({});
+  });
   it("payment: more than ₹0, not more than the bill owes", () => {
     expect(errs(paymentSchema(5000), { kind: "payment", mode: item(), amount: 6000, reference: "", note: "" })).toEqual({ amount: "payment.tooMuch" });
     expect(errs(paymentSchema(null), { kind: "advance", mode: null, amount: 0, reference: "", note: "" })).toEqual({ mode: "choose", amount: "amountPositive" });

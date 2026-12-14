@@ -79,16 +79,54 @@ const payRow = z.object({ key: z.string(), mode: optionalItem(), amount: optiona
 /**
  * Finalize with payments now (any mix of modes) and advance use. Paid can't exceed what is due,
  * advance can't exceed the patient's credit; each amount needs its mode.
+ *
+ * EMI at Finalize (owner 14/12/2026), for a bill of a treatment (`agreed`: the treatment's agreed
+ * amount): finance company, approved (≤ agreed), down payment (≤ approved) paid in full now in one or
+ * more modes. The EMI money that comes now (down payment, plus the finance company's amount when it
+ * has already paid) adds to the advance this bill may use.
  */
-export const finalizeSchema = ({ due, credit, needsReason }: { due: number; credit: number; needsReason: boolean }) =>
+export const finalizeSchema = ({
+  due,
+  credit,
+  needsReason,
+  agreed = null,
+}: {
+  due: number;
+  credit: number;
+  needsReason: boolean;
+  agreed?: number | null;
+}) =>
   z
     .object({
       use_advance: optionalPaise(),
       rows: z.array(payRow).max(10, { error: "tooMany" }),
       reason: needsReason ? requiredReason(300) : optionalText(300),
+      emi: z.boolean().default(false),
+      provider: optionalText(120).optional(),
+      approved: optionalPaise().optional(),
+      down: optionalPaise().optional(),
+      finance_paid: z.boolean().default(false),
+      down_rows: z.array(payRow).max(10, { error: "tooMany" }).default([]),
     })
     .superRefine((d, ctx) => {
-      if ((d.use_advance ?? 0) > credit) ctx.addIssue({ code: "custom", path: ["use_advance"], message: "bill.advanceTooMuch" });
+      let emiNow = 0;
+      if (d.emi) {
+        if (!d.provider) ctx.addIssue({ code: "custom", path: ["provider"], message: "required" });
+        if (!d.approved) ctx.addIssue({ code: "custom", path: ["approved"], message: "required" });
+        else if (agreed !== null && agreed > 0 && d.approved > agreed)
+          ctx.addIssue({ code: "custom", path: ["approved"], message: "payment.emiOverAgreed" });
+        const down = d.down ?? 0;
+        if (down > (d.approved ?? 0)) ctx.addIssue({ code: "custom", path: ["down"], message: "payment.downOverApproved" });
+        d.down_rows.forEach((r, i) => {
+          if ((r.amount ?? 0) > 0 && !r.mode) ctx.addIssue({ code: "custom", path: ["down_rows", i, "mode"], message: "choose" });
+          if (r.mode && !r.amount) ctx.addIssue({ code: "custom", path: ["down_rows", i, "amount"], message: "required" });
+        });
+        if (down > 0 && d.down_rows.reduce((s, r) => s + (r.amount ?? 0), 0) !== down)
+          ctx.addIssue({ code: "custom", path: ["down_rows", 0, "amount"], message: "payment.downMustMatch" });
+        emiNow = down + (d.finance_paid ? Math.max((d.approved ?? 0) - down, 0) : 0);
+        if (d.approved && emiNow <= 0) ctx.addIssue({ code: "custom", path: ["down"], message: "bill.emiNothingNow" });
+      }
+      if ((d.use_advance ?? 0) > credit + emiNow) ctx.addIssue({ code: "custom", path: ["use_advance"], message: "bill.advanceTooMuch" });
       d.rows.forEach((r, i) => {
         if ((r.amount ?? 0) > 0 && !r.mode) ctx.addIssue({ code: "custom", path: ["rows", i, "mode"], message: "choose" });
       });
